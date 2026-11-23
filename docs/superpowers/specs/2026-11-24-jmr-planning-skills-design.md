@@ -45,7 +45,7 @@ The spec has these sections, in this order: Problem, Solution, User stories, Are
 - User stories are numbered and use "As a …, I want …, so that …".
 - Areas names which of the closed area list this mission touches.
 - Foundation says whether the repo needs a scaffolding group and what "done" looks like for that group. A repo that already builds, tests and boots does not get one.
-- Implementation decisions name modules and interfaces. They leave out file paths and code, except a short snippet that came from a prototype and records a decision.
+- Implementation decisions name modules, interfaces and the tools the mission will use. They follow the Technology section in `agents-execute`. Keep the repo's stack. When the repo has no tool for the job yet, pick the current stable release of a tool this pack already covers (TypeScript, React, Next.js, tRPC, Zod, TanStack Query, Kysely, Knex, Supabase, Better Auth, SST, Expo, React Native, NativeWind, Yarn, Node). A tool the mission text names is the one to use. They leave out file paths and code, except a short snippet that came from a prototype and records a decision.
 - Testing decisions name the seams. Existing seams win. Prefer the highest seam and as few as possible. The skill picks the seams and records why. It does not ask.
 - Out of scope holds polish, nice-to-haves and cleanup.
 
@@ -171,7 +171,8 @@ A scaffold ticket is how a new project gets a floor: the shell, the test runner,
 ## Wiring
 
 - `skills/agents-execute/SKILL.md` loads `jmr-to-spec` and `jmr-to-tickets` from the installed skills directory, the same way it loads `jmr-cycle`. Remove the install command and every mention of the upstream repo. Point the skills table at the `jmr-` names. Drop the global "two to six tickets, more than eight is too small" cap. Point at the per-group cap in `jmr-to-tickets`. Keep the contract, the scenario ids, the visuals and the publish steps.
-- `skills/jmr-cycle/briefs/standards.md`, `briefs/reviewer.md` and `steps/9-closeout.md` use the `jmr-` names.
+- `skills/agents-execute/SKILL.md` keeps the Technology section. It prefers current stable tools this pack already covers and the repo's existing stack. Tickets stay limited to tools the spec names.
+- `skills/jmr-cycle/briefs/standards.md`, `briefs/reviewer.md` and `steps/9-closeout.md` use the `jmr-` names. The standards brief keeps the line that builders use only libraries the spec names.
 - `skills/jmr-cycle/steps/adding-tickets.md` tells the caller to set `group` and `areas` on a ticket added mid-flight.
 - `skills/jmr-cycle/scripts/lib.mjs` validates `areas` and `groups`. The marker includes both.
 - `skills/jmr-cycle/scripts/cycle.mjs` creates the area labels and the GitHub milestones on publish. It closes or reopens a group milestone when the group's tickets change.
