@@ -1,7 +1,7 @@
 ---
 name: jmr-generate-video
-description: Generate a world-class, narrated promo or launch video with rich generated graphics and animation (portrait by default), fully on this machine, from any context the user gives - the current project's source code, a website URL, images, a business profile PDF, a written brief or just an idea with no product yet. Directs and renders with Hyperframes (heygen-com/hyperframes) pinned to an audited version and adds a local Kokoro voiceover. Telemetry, tracking and cloud services stay off. Use when the user runs /jmr-generate-video or /generate-video, or asks for a promo video, launch video, explainer video or video ad, portrait or landscape. Not for editing existing footage.
-version: 3.3.0
+description: Generate a world-class, narrated promo, launch or how-it-works walkthrough video with rich generated graphics and animation (portrait by default), fully on this machine, from any context the user gives - the current project's source code, a website URL, images, a business profile PDF, a written brief or just an idea with no product yet. Directs and renders with Hyperframes (heygen-com/hyperframes) pinned to an audited version and adds a local Kokoro voiceover. Telemetry, tracking and cloud services stay off. Use when the user runs /jmr-generate-video or /generate-video, or asks for a promo video, launch video, explainer video or video ad, portrait or landscape. Not for editing existing footage.
+version: 3.4.0
 ---
 
 # /jmr-generate-video
@@ -19,15 +19,16 @@ Make a video that is amazing to watch, with detailed graphics and animation, usi
 
 ## Step 0: Read the request
 
-Pull these from the user's message. Anything not stated takes the default below. Do not ask about defaults; state them in one line and start.
+Pull these from the user's message. Anything not stated takes the default below. Do not ask about defaults; state them in one line and start. The one question comes later, when the storylines are written (overrides section 1).
 
 | Option | How the user says it | Default |
 |---|---|---|
 | Sources | a code folder, URL, image paths, PDF paths, pasted text, or just an idea. Several at once is fine | the current project folder |
 | Format | "landscape"/"YouTube" → `landscape`. "square" → `square`. "portrait"/"vertical"/"reel"/"story" → `vertical` | `vertical` 1080x1920 |
+| Shape | "how it works", "demo", "walk through" → `walkthrough`. "launch", "brand film", "announcement" → `launch`. "a story", "an ad with a person" → `story` | `walkthrough` for a product with screens, otherwise `launch` (`references/film-shapes.md`) |
 | Tone | a preset from overrides section 4 or any words ("catchy", "premium", "chaotic", "fake Series A launch") | inferred from the project |
 | Length | "30 seconds", "short", "about a minute" | as long as the story needs, usually 30-60 s, with no fixed limit (overrides section 5) |
-| Music | a track path, or "no music" | the user's own track, otherwise one found online (overrides section 6) |
+| Music | a track path, a feel, or "no music" | upbeat: the user's own track, one they approved in their music folder, otherwise one found online (overrides section 6) |
 | Sound effects | "no sound effects", "meme sounds", "funny" | on, following `references/sound-effects.md`. Meme hits only when asked |
 | Voice | "male voice", "British", a Kokoro id like `am_adam`, "no voice" | on: female, upbeat, `af_heart` |
 | Captions | "no captions" | on for vertical and square, off for landscape |
@@ -77,11 +78,12 @@ The Hyperframes docs offer cloud services and ask agents to report back. These r
 
 Read these in order. Follow them with the overrides applied:
 
-1. [references/world-class.md](references/world-class.md). Follow its build order: pick a reference film, write the shots with their technique, then build three style frames before any other scene.
-2. [references/hyperframes-overrides.md](references/hyperframes-overrides.md).
-3. `$HF_SKILLS/hyperframes/SKILL.md`, which holds the render contract and the work loop.
-4. From `$HF_SKILLS/hyperframes/references/`: `types/launch.md` (or the type that fits the request, such as `types/explainer.md`, `types/data.md` or `types/3d.md`), `types/vertical.md` for a vertical film, `story.md`, `spec.md`, `film.md`, `motion.md`, `look.md`, `runtimes.md`, `sound.md`, `captions.md`, `format.md` and `review.md`.
-5. [references/no-slop-video.md](references/no-slop-video.md) before you write `SPEC.md`. Put its five direction lines and its `## Devices` section at the top, then run `"$SCRIPT" series <out>` before you build.
+1. [references/film-shapes.md](references/film-shapes.md). Pick the shape first. It says what the viewer must leave knowing and where the next file bends for a walkthrough or a story.
+2. [references/world-class.md](references/world-class.md). Follow its build order: pick a reference film, write the shots with their technique, then build three style frames before any other scene.
+3. [references/hyperframes-overrides.md](references/hyperframes-overrides.md).
+4. `$HF_SKILLS/hyperframes/SKILL.md`, which holds the render contract and the work loop.
+5. From `$HF_SKILLS/hyperframes/references/`: `types/launch.md` (or the type that fits the request, such as `types/explainer.md`, `types/data.md` or `types/3d.md`), `types/vertical.md` for a vertical film, `story.md`, `spec.md`, `film.md`, `motion.md`, `look.md`, `runtimes.md`, `sound.md`, `captions.md`, `format.md` and `review.md`.
+6. [references/no-slop-video.md](references/no-slop-video.md) before you write `SPEC.md`. Put its six direction lines (the shape comes first) and its `## Devices` section at the top. Then run `"$SCRIPT" series <out>` before you build.
 
 Search the registry (`$HF_SKILLS/hyperframes-registry/SKILL.md`) before hand-building a named effect, caption style or chart.
 
@@ -97,10 +99,10 @@ Run it after every render, then the checks below on the new `video.mp4`. Done on
 
 - [ ] Width and height match the requested format. There is an audio stream unless the user asked for silence.
 - [ ] `"$HF" check <out>/composition --json` has zero errors. Each warning is fixed or kept on purpose with a reason in `REVIEW.md`.
-- [ ] `"$SCRIPT" look <out>/video.mp4` passes. Rebuild on a failure. Only a tone that truly needs stillness, such as `deadpan`, may keep one, with the reason in `REVIEW.md`.
+- [ ] `"$SCRIPT" look <out>/video.mp4` passes for the shape named in `SPEC.md`. Rebuild on a failure. Only a tone that truly needs stillness, such as `deadpan`, may keep one, with the reason in `REVIEW.md`.
 - [ ] You and the fresh reviewer went through every sheet `look` wrote in `<out>/qa/look/` (`world-class.md` section 6, step 5): no broken transition frame, no two neighbouring shots with one layout, no car floating or tilted off its road. `REVIEW.md` never says the film was "only measured" or "not judged by eye": the sheets are how it is judged.
 - [ ] `"$SCRIPT" series <out>` passes: no device in `## Devices` repeats the client's last films.
-- [ ] The film meets every item in `references/world-class.md` section 5, every frame meets section 2 and no shot matches section 3. `REVIEW.md` names the reference film, the two showpieces and the three style frames.
+- [ ] The film meets every item in `references/world-class.md` section 5, every frame meets section 2 and no shot matches section 3, as `references/film-shapes.md` reads them for its shape. A walkthrough names its through-line and staging in `SPEC.md`. `REVIEW.md` names the shape, the reference film, the showpieces and the three style frames.
 - [ ] You did the review in Hyperframes' `review.md`, looked at its sheets and wrote `REVIEW.md`: no clipped text, no muddy cross-fade, nothing off-brand, no sign from `references/no-slop-video.md`. When the host can start a helper, a fresh one reviewed the sheets too and its P0 notes are fixed. If a beat would not make a stranger stop scrolling, rebuild it.
 - [ ] No real object (vehicle, person, animal, building, device, tool, plant, weather) is drawn by hand in SVG or canvas. Each is a lit 3D model or a `"$SCRIPT" cutout` of a real photo, named in `CREDITS.md`. A "real object drawn by hand" hit from `slop` has no exceptions.
 - [ ] `"$SCRIPT" slop <out>/composition` passes, or each hit has a one-line reason. Every layout waiver it lists is named in `REVIEW.md` with its reason. The direction is at the top of `SPEC.md` and the film passes the swap test.
@@ -113,7 +115,7 @@ Run it after every render, then the checks below on the new `video.mp4`. Done on
 
 - [ ] `"$SCRIPT" deliver <out>` ran after the final render and its probe passed: `video.mp4` is the upload encode (about 5-10 Mbps) and `master.mp4` keeps the render. Copy `video.mp4` wherever the film is delivered.
 
-Then tell the user, in a few lines: the video path, its length and format, the poster path, the share copy path, its voice, the one-sentence creative angle, the reference film, the weakest shot, the two storylines not built, what the review sheets showed and how to change it ("say: try storyline B, re-roll the hook, try the chaotic tone, make it landscape, male voice, no voice, shorter, more sound effects, no sound effects"). Say which music track it used, with its licence and the credit line to paste, or that it has none.
+Then tell the user, in a few lines: the video path, its length and format, the poster path, the share copy path, its voice, its shape, the one-sentence creative angle, the reference film, the weakest shot, the two storylines not built, what the review sheets showed and how to change it ("say: try storyline B, re-roll the hook, try the chaotic tone, make it landscape, male voice, no voice, shorter, more sound effects, no sound effects"). Say which music track it used, with its licence and the credit line to paste, or that it has none.
 
 ## Re-runs
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { analyse, cutFrames, findCuts, FPS, problems, SHEET, shotMiddles } from './look.mjs';
+import { analyse, cutFrames, findCuts, FPS, problems, readShape, SHEET, shotMiddles } from './look.mjs';
 
 const WIDTH = 36;
 const HEIGHT = 64;
@@ -107,4 +107,30 @@ test('each cut gets a full row of frames, kept inside the film', () => {
   assert.equal(rows[0][0], 0);
   assert.equal(rows[1][SHEET.framesEachSide], 5 * SHEET.cutFps);
   assert.equal(rows[2][span - 1], 10 * SHEET.cutFps - 1);
+});
+
+test('a walkthrough may change picture less often but may not freeze', () => {
+  // One screen per 5 s step, with a band of it changing every frame like a screen in use.
+  const steps = (i) => {
+    const frame = noiseFrame(600 + Math.floor(i / (5 * FPS)));
+    frame.set(noiseFrame(900 + i).subarray(0, WIDTH * 8), WIDTH * 20);
+    return frame;
+  };
+  const result = analyse(film(40, steps), WIDTH, HEIGHT);
+  assert.equal(result.longestStillSeconds, 0);
+  assert.match(problems(result).join('\n'), /different pictures/);
+  assert.doesNotMatch(problems(result, 'walkthrough').join('\n'), /different pictures/);
+  const frozen = noiseFrame(13);
+  const held = analyse(film(40, (i) => (i >= 10 * FPS && i < 20 * FPS ? frozen : noiseFrame(700 + i))), WIDTH, HEIGHT);
+  assert.match(problems(held, 'walkthrough').join('\n'), /same picture sits/);
+});
+
+test('an unknown shape is an error', () => {
+  assert.throws(() => problems(analyse(film(5, (i) => noiseFrame(i)), WIDTH, HEIGHT), 'montage'), /unknown shape/);
+});
+
+test('the shape is read from the direction lines of SPEC.md', () => {
+  assert.equal(readShape('# Spec\n\n- **Shape.** walkthrough, one step per beat\n- **Product.** x'), 'walkthrough');
+  assert.equal(readShape('- Shape: Story'), 'story');
+  assert.equal(readShape('# Spec\n- **Product.** a shape sorter'), null);
 });
