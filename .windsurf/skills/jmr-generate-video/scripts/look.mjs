@@ -5,7 +5,7 @@
 // It also writes the sheets a reviewer judges motion from: every cut at 10 fps and one
 // frame per shot. Reviews of steady stills missed broken transitions and repeated layouts.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, realpathSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,9 +17,18 @@ const END_CARD_SECONDS = 4;
 // bright one and a slow push on a photo still counts as the same picture.
 const SAME_PICTURE = 0.97;
 const NEW_PICTURE = 0.7;
-// Calibrated against HeyGen's films, which measure 1.2-1.7 s per picture and 0% still, and
-// the two rejected reels this check was written to catch, at 4.5-4.9 s and 13-25% still.
-export const LIMITS = { longestStillSeconds: 4, stillShare: 0.08, secondsPerNewPicture: 3, emptyLowerShare: 0.25 };
+// Each film shape (references/film-shapes.md) has its own limits. A launch film was calibrated
+// against HeyGen's films (1.2-1.7 s per picture, 0% still) and two rejected reels (4.5-4.9 s,
+// 13-25% still). A walkthrough keeps one screen up while it acts, so it changes picture less
+// often: the owner's approved walkthrough measured 5.0 s per picture, 0% still and 28% dark
+// lower frame. No shape lets a picture freeze for more than 4 s.
+export const SHAPES = {
+  launch: { longestStillSeconds: 4, stillShare: 0.08, secondsPerNewPicture: 3, emptyLowerShare: 0.25 },
+  walkthrough: { longestStillSeconds: 4, stillShare: 0.12, secondsPerNewPicture: 6, emptyLowerShare: 0.35 },
+  story: { longestStillSeconds: 4, stillShare: 0.1, secondsPerNewPicture: 4, emptyLowerShare: 0.3 },
+};
+export const DEFAULT_SHAPE = 'launch';
+export const LIMITS = SHAPES[DEFAULT_SHAPE];
 const EMPTY_LOWER = { fromHeight: 0.7, maxLuma: 45, maxSpread: 9 };
 // Neighbouring frames this different are a cut or the middle of a transition.
 const CUT = 0.5;
@@ -129,7 +138,9 @@ export const analyse = (frames, width, height) => {
   };
 };
 
-export const problems = (result) => {
+export const problems = (result, shape = DEFAULT_SHAPE) => {
+  const LIMITS = SHAPES[shape];
+  if (!LIMITS) throw new Error(`unknown shape "${shape}". Use one of: ${Object.keys(SHAPES).join(', ')}.`);
   const found = [];
   if (result.longestStillSeconds > LIMITS.longestStillSeconds) {
     found.push(`the same picture sits for ${result.longestStillSeconds.toFixed(1)} s from ${result.longestStillAt.toFixed(1)} s. Change it or make it act within ${LIMITS.longestStillSeconds} s`);
@@ -189,6 +200,20 @@ export const writeSheets = (file, result, dir) => {
   return written;
 };
 
+// The shape is the "- **Shape.** <name>" line at the top of SPEC.md, next to the video's
+// composition folder, unless --shape names it.
+export const readShape = (spec) => {
+  const m = spec.match(/^\s*[-*]?\s*\**shape\**\.?\**\s*:?\s*\**\s*([a-z]+)/im);
+  return m ? m[1].toLowerCase() : null;
+};
+
+const shapeFor = (file) => {
+  const i = process.argv.indexOf('--shape');
+  if (i > 0) return process.argv[i + 1];
+  const spec = [join(dirname(file), 'composition', 'SPEC.md'), join(dirname(file), 'SPEC.md')].find(existsSync);
+  return (spec && readShape(readFileSync(spec, 'utf8'))) || DEFAULT_SHAPE;
+};
+
 const main = () => {
   const file = process.argv[2];
   if (!file) {
@@ -197,13 +222,18 @@ const main = () => {
   }
   const { frames, width, height } = readFrames(file);
   const result = analyse(frames, width, height);
-  console.log(`look: ${result.seconds.toFixed(1)} s, ${result.pictures} different pictures (one every ${result.secondsPerNewPicture.toFixed(1)} s), longest still ${result.longestStillSeconds.toFixed(1)} s, still ${Math.round(result.stillShare * 100)}% of the film, lower frame empty ${Math.round(result.emptyLowerShare * 100)}%`);
+  const shape = shapeFor(file);
+  if (!SHAPES[shape]) {
+    console.error(`look: unknown shape "${shape}" in SPEC.md. Use one of: ${Object.keys(SHAPES).join(', ')}.`);
+    process.exit(2);
+  }
+  console.log(`look: ${shape} film, ${result.seconds.toFixed(1)} s, ${result.pictures} different pictures (one every ${result.secondsPerNewPicture.toFixed(1)} s), longest still ${result.longestStillSeconds.toFixed(1)} s, still ${Math.round(result.stillShare * 100)}% of the film, lower frame empty ${Math.round(result.emptyLowerShare * 100)}%`);
   const sheets = writeSheets(file, result, join(dirname(file), 'qa', 'look'));
   console.log(`look: ${result.cuts.length} cuts. Review every sheet by eye: ${sheets.join(', ')}`);
-  const found = problems(result);
+  const found = problems(result, shape);
   for (const problem of found) console.log(`LOOK: ${problem}`);
   if (found.length) process.exit(1);
-  console.log('look: nothing obviously static. This says nothing about taste, so still judge the frames against references/world-class.md.');
+  console.log('look: nothing obviously static. This says nothing about taste, so still judge the frames against references/world-class.md and references/film-shapes.md.');
 };
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main();

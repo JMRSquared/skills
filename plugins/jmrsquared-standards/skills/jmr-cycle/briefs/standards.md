@@ -4,7 +4,7 @@ Apply the jmrsquared skills that match your files. Load auto-invoked skills thro
 
 | Applies to | Skills |
 |---|---|
-| Every change | the repo's `CLAUDE.md` or `AGENTS.md`, `tdd`, `code-quality`, `naming-imports-exports` |
+| Every change | the repo's `CLAUDE.md` or `AGENTS.md`, `tdd`, `code-quality`, `naming-imports-exports`. Use only libraries the milestone spec names. Those choices follow the Technology section of `agents-execute`: the repo's existing stack, or the current stable tool this pack already covers |
 | A new module, interface or domain term | `codebase-design`, `domain-modeling` (the repo's glossary terms; an ADR only for a decision that changes how the system is built) |
 | Files of a stack | the matching skill: `trpc-procedure`, `bdd-router-tests`, `react-tsx-component`, `tanstack-trpc-query`, `kysley-db`, `knex-migration`, `supabase`, `supabase-auth`, `better-auth`, `sst-infra`, `react-native`, `nativewind` and the rest of `jmr-review`'s table |
 | Commits | `jmr-commit` |

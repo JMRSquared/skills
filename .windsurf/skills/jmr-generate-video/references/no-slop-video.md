@@ -6,7 +6,7 @@ A video can carry every tell a generated web page has. Motion adds its own. This
 
 ## 1. Write the direction first
 
-Before the shots, put five lines at the top of `SPEC.md`. Derive them from the product, never from what is trending.
+Before the shots, put six lines at the top of `SPEC.md`. The first is the **Shape** from `film-shapes.md` (`walkthrough`, `launch` or `story`), which `look` reads. Derive them from the product, never from what is trending.
 
 - **Product.** What it does and for whom, in one plain sentence.
 - **Character.** Two or three concrete words of your own about how the product looks and behaves. Clean, modern, sleek, minimal and premium are not allowed, because they describe every template. Character sets the picture. It does not change how sentences are written (`hyperframes-overrides.md` section 8).
@@ -16,7 +16,7 @@ Before the shots, put five lines at the top of `SPEC.md`. Derive them from the p
 
 A real brand's logo, colours and fonts stay, unless they are slop themselves. Do not reuse the look of the last video this skill made. A near-black ground with one orange accent is a template, not a direction.
 
-**Devices.** Under the direction, add a `## Devices` section to `SPEC.md` with one line each for `opening`, `captions`, `end card`, `call to action` and `transitions`, such as `- end card: the two trucks swap sides on a split ground`. Then run `"$SCRIPT" series <out>`. It compares them with the last five films for the same client (films whose output folders share a parent folder) and fails when one repeats. A series of reels each ending on the same fake comment box is a template, even when every reel passes on its own. Something the client fixed, such as the opener their presenter always says, is written `fixed: ...` and is not compared.
+**Devices.** Under the direction, add a `## Devices` section to `SPEC.md` with one line each for `opening`, `captions`, `end card`, `call to action` and `transitions`, such as `- end card: the two trucks swap sides on a split ground`. Then run `"$SCRIPT" series <out>`. It compares them with the last five films for the same client (films whose output folders share a parent folder) and fails when one repeats. A series of reels each ending on the same fake comment box is a template, even when every reel passes on its own. Something the client fixed, such as the opener their presenter always says, or a device they liked and asked to keep, is written `fixed: ...` and is not compared.
 
 ## 2. Effects: the test is whether they belong
 

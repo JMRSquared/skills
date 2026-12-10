@@ -1,6 +1,6 @@
 # The bar: films people want to watch
 
-Every film this skill makes must be amazing to watch, detailed and full of excellent graphics and animation. A film that passes every check and still looks like a slideshow has failed. This file wins over Hyperframes and over every other file in this skill on how a film looks and moves. Only `jmr-plain-language` limits it, on wording alone.
+Every film this skill makes must be amazing to watch, detailed and full of excellent graphics and animation. A film that passes every check and still looks like a slideshow has failed. This file wins over Hyperframes and over every other file in this skill on how a film looks and moves, except `film-shapes.md`, which says where a walkthrough or a story bends these rules. Only `jmr-plain-language` limits it, on wording alone.
 
 This standard comes from reading the source of HeyGen's launch films and measuring them against two reels that the owner rejected. Those reels passed every check we had. They were stock photos with boxes of text on top. Nothing happened in them.
 
@@ -43,7 +43,7 @@ The check is simple: put a style frame beside a frame from the reference film. I
 
 ## 3. The failed template
 
-If a shot matches any line here, redesign it. Fixing the details won't save it.
+If a shot matches any line here, redesign it. Fixing the details won't save it. In a walkthrough, read the lines about repeated layouts and headlines as `film-shapes.md` says.
 
 - A stock photo with a dark gradient, a headline on top and a card or sticker floating on it.
 - A number in a box where the number should come from something moving on screen.
@@ -59,7 +59,7 @@ If a shot matches any line here, redesign it. Fixing the details won't save it.
 
 ## 4. Numbers to hit
 
-Measured from the HeyGen films. The graphic films (`k3-promo`, Anduril, Polymarket, Linear) measure one new picture every 1.2 to 1.3 s and are almost never still. The launch film measures 1.7 s. The rejected reels measured 4.5 to 4.9 s, with 13 to 25% of the film sitting still.
+These are the numbers for a launch film. A walkthrough and a story use the table in `film-shapes.md`. These were measured from the HeyGen films. The graphic films (`k3-promo`, Anduril, Polymarket, Linear) measure one new picture every 1.2 to 1.3 s and are almost never still. The launch film measures 1.7 s. The rejected reels measured 4.5 to 4.9 s, with 13 to 25% of the film sitting still.
 
 | What | Target |
 |---|---|
@@ -77,7 +77,7 @@ Measured from the HeyGen films. The graphic films (`k3-promo`, Anduril, Polymark
 Write how each is met in `SPEC.md` before you build. A film missing one is not finished.
 
 - **A frame 0 worth stopping for.** The hook is already on screen as a designed picture, with the surprising number, the result or the question. The viewer decides in about a second and may be watching muted.
-- **Two showpiece moments at least.** Shots that took real building: a simulation, a 3D move, a shader world or a machine that works. Someone should want to pause them.
+- **Two showpiece moments at least** (one in a walkthrough: its payoff step). Shots that took real building: a simulation, a 3D move, a shader world or a machine that works. Someone should want to pause them.
 - **An object that explains.** The film's main claim is shown by something working, with its numbers coming from that object.
 - **Three to five kinds of transition,** each caused by something on screen, as in Hyperframes' `motion.md`. At least one object becomes the next world. At most a third of the seams between beats are hard cuts.
 - **Different worlds or layouts.** No two shots in a row share a layout: the hero's place and size, where the type sits and what the ground is. A new car in the same spot over the same giant number is the same layout. Check it on the shot sheet `look` writes, where every shot sits beside the next. The type moves around the frame. A big film can give each section its own palette and type, as the launch film does.
@@ -92,7 +92,7 @@ Four rules from brag still apply: every frame could be posted, the film is clear
 
 Follow this order. Skipping step 3 is how the rejected reels happened.
 
-1. **Pick one reference film.** Use the one the user named. Otherwise pick from the table below by tone. Run `"$SCRIPT" refs` to get the source of HeyGen's films, read the matching project and write its grammar into `SPEC.md`: shot lengths, how titles enter and leave, transitions, palette roles and type scale. Take its grammar, never its content. The source is reading material, so don't run its scripts. Its media, logos and fonts are not licensed for reuse.
+1. **Pick one reference film.** Use the one the user named, or an earlier film of theirs that they liked (`film-shapes.md`). Otherwise pick from the table below by shape and tone. Run `"$SCRIPT" refs` to get the source of HeyGen's films, read the matching project and write its grammar into `SPEC.md`: shot lengths, how titles enter and leave, transitions, palette roles and type scale. Take its grammar, never its content. The source is reading material, so don't run its scripts. Its media, logos and fonts are not licensed for reuse.
 2. **Write the shots with their technique.** Each line of `SHOTS` in `SPEC.md` names what is built, how it is built and where each real object comes from: "cutout of a real fuel injector photo on a lit dark bench, fuel spray from a seeded canvas particle field, spray stops on the word cut". A line that says "photo with a card" or "SVG car" is not allowed.
 3. **Build three style frames first.** Build the hook, the hardest showpiece and the payoff before anything else. Snapshot them at full size. Put each beside the reference with `"$HF" snapshot --at <t> --against <ref.mp4>` if you downloaded it, or beside its stills. Go through section 2 line by line. Ask whether they could sit in the same film. Keep working until they could. Only then build the other scenes.
 4. **Build scene by scene,** one sub-composition per beat, with motion from `motion.md` and varied title entrances. Use `data-motion-blur="on"` when the film moves fast. A scene that goes black near its end has a timeline shorter than its slot: pad it with `tl.to({}, { duration: <slot> }, 0)`.
@@ -102,7 +102,7 @@ Follow this order. Skipping step 3 is how the rejected reels happened.
 |---|---|---|
 | `k3-promo` | technical, serious, data | Black ground, particle and grid fields, type in brackets that glows on the payoff. One continuous world |
 | `hyperframes-launch` | a big launch with range | Warm home ground, then hard cuts between very different worlds. Shader, type and diagram moments |
-| `spacex-launch` | a product used start to finish | One flow: a connector morphs into a chat, the answer arrives and a result card counts up. Heavy use of SVG |
+| `spacex-launch` | a product used start to finish, a walkthrough | One flow: a connector morphs into a chat, the answer arrives and a result card counts up. Heavy use of SVG |
 | `liquid-brand-refraction` | premium, brand | Shaders and a liquid surface carrying the brand |
 | `sfx-music-launch` | playful, built on a joke | Cream paper and giant serif type. The film starts in silence and gains sound as the story adds it. Its paper works because the type and real interface carry it. It never draws an object, so a paper film of hand-drawn cars fails |
 | `heygen-apple-motion` | short stings, app store | Four single-file motion pieces: a UI sting, bouncy UI, a message sting and a generated reel |

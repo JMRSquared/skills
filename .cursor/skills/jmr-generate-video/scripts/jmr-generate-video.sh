@@ -11,8 +11,9 @@
 #   jmr-generate-video.sh new DIR [portrait|landscape|square]
 #                                      scaffold a Hyperframes project and hold it to the pin and local-only rules
 #   jmr-generate-video.sh music        list the user's own music tracks
-#   jmr-generate-video.sh music search WORDS
-#                                      find full-length music on Openverse, fewest licence limits first
+#   jmr-generate-video.sh music search WORDS [--any-mood]
+#                                      find full-length music on Openverse, fewest licence limits first;
+#                                      tracks tagged dark, ambient or downtempo are left out unless --any-mood
 #   jmr-generate-video.sh probe FILE   print size, duration, bitrate and streams of a rendered video
 #   jmr-generate-video.sh slop DIR     scan a composition for AI tells; exit 1 when any are found
 #   jmr-generate-video.sh look FILE    measure a rendered film for still pictures, too few pictures and an empty lower frame,
@@ -292,9 +293,16 @@ cmd_music() {
 # Tab-separated: licence, seconds, title, creator, source page, audio URL. Titles
 # come from strangers, so tabs and control characters are stripped.
 cmd_music_search() {
-  [ "$#" -gt 0 ] || die "music search needs words, for example: music search upbeat electronic instrumental"
+  local any_mood=0 words=()
+  for word in "$@"; do
+    if [ "$word" = --any-mood ]; then any_mood=1; else words+=("$word"); fi
+  done
+  [ "${#words[@]}" -gt 0 ] || die "music search needs words, for example: music search upbeat electronic instrumental"
   command -v node >/dev/null 2>&1 || die "node is not installed."
-  node - "$*" <<'NODE'
+  node - "${words[*]}" "$any_mood" <<'NODE'
+// A promo with a dark bed feels like a warning. The owner called a downtempo track "very
+// creepy", so moods like these are left out unless the user asked for one (--any-mood).
+const DARK = /\b(dark|darkness|ambient|downtempo|drone|horror|creepy|eerie|haunting|haunted|ominous|scary|sinister|suspense|suspenseful|tension|tense|sad|sadness|melancholy|melancholic|gloomy|dystopian|noir|mournful|lament|requiem|thriller)\b/i;
 const RANK = ['cc0', 'pdm', 'by', 'by-sa', 'by-nc', 'by-nc-sa', 'by-nd', 'by-nc-nd'];
 const MIN_SECONDS = 60;
 const clean = (text) => String(text ?? '').replace(/[\x00-\x1f\x7f]+/g, ' ').trim();
@@ -305,9 +313,14 @@ if (!response.ok) {
   process.exit(1);
 }
 const { results } = await response.json();
-const tracks = results
-  .filter((track) => track.duration >= MIN_SECONDS * 1000 && RANK.includes(track.license))
+const anyMood = process.argv[3] === '1';
+const isDark = (track) => DARK.test([track.title, track.genres, ...(track.tags ?? []).map((tag) => tag.name)].flat().join(' '));
+const usable = results.filter((track) => track.duration >= MIN_SECONDS * 1000 && RANK.includes(track.license));
+const tracks = usable
+  .filter((track) => anyMood || !isDark(track))
   .sort((a, b) => RANK.indexOf(a.license) - RANK.indexOf(b.license));
+const skipped = usable.length - tracks.length;
+if (skipped) console.error(`Left out ${skipped} tracks tagged dark, ambient or downtempo. Pass --any-mood only when the user asked for that feel.`);
 if (!tracks.length) console.log('No full-length tracks matched. Use fewer words: one mood and one genre.');
 for (const track of tracks) {
   console.log([track.license, Math.round(track.duration / 1000), clean(track.title), clean(track.creator), track.foreign_landing_url, track.url].join('\t'));
@@ -445,7 +458,7 @@ cmd_look() {
   [ -f "${1:-}" ] || die "look needs a video file, for example <out>/video.mp4."
   command -v node >/dev/null 2>&1 || die "node is not installed."
   command -v ffmpeg >/dev/null 2>&1 || die "ffmpeg is missing. Install ffmpeg."
-  node "$(cd "$(dirname "$(readlink -f "$0")")" && pwd)/look.mjs" "$1"
+  node "$(cd "$(dirname "$(readlink -f "$0")")" && pwd)/look.mjs" "$@"
 }
 
 cmd_slop() {
@@ -510,7 +523,7 @@ cmd_words() {
 
 case "${1:-}" in
   slop)   shift; cmd_slop "${1:-}" ;;
-  look)   shift; cmd_look "${1:-}" ;;
+  look)   shift; cmd_look "$@" ;;
   cutout) shift; cmd_cutout "${1:-}" "${2:-}" ;;
   refs)   cmd_refs ;;
   words)  shift; cmd_words "${1:-}" ;;
