@@ -9,3 +9,4 @@ wonderhire-compress.md
 evals/snapshots/*.html
 evals/snapshots/*.png
 .gstack/
+edit-output-*/
