@@ -30,6 +30,10 @@ Write five candidates in `PRODUCT.md`, then choose. Start from what the customer
 | Logistics | A live map where one parcel travels. Scrub it to see each handover |
 | Law firm | A case file you open. Pages fan out, one for each area of practice |
 | Software with a pipeline | The pipeline as a lit 3D machine, one job travelling through it |
+| Hardware or layered product | An exploded view driven by scroll. Parts separate into labelled layers and snap back together |
+| Restoration, tuning or hospitality | A draggable before/after hero wipe that reveals the transformation or day/night shift |
+| Technical product with internals | A cursor spotlight or X-ray reveal that exposes real specs or internals underneath |
+| Travel, dispatch or live schedule | A mechanical split-flap board that flips live destinations, routes or departure times |
 
 Test each one:
 
