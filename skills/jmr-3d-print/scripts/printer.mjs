@@ -44,7 +44,8 @@ async function api(config, route, { method = 'GET', body, timeout = 15000, raw =
     data = { error: { message: text.slice(0, 300) } }
   }
   if (!response.ok) fail(`Printer refused ${route}: ${data.error?.message ?? text.slice(0, 300)}`)
-  return data.result
+  // Moonraker wraps most replies in "result" but returns file uploads unwrapped.
+  return data.result ?? data
 }
 
 async function query(config, objects) {

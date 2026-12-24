@@ -1,7 +1,7 @@
 ---
 name: jmr-3d-print
 description: Design, find, slice and print models on the user's 3D printer over the local network. Models parts as STL or 3MF (one part or object per colour on a multi-colour box), downloads models from Printables with their licence, slices headless with OrcaSlicer using the printer's official profile and quality presets, checks the G-code (time, grams, colour swaps, fit on the bed) and talks to a Klipper printer through Moonraker (status, filament slots, upload, job history, pause, resume, cancel, watch). Ships a tested profile for the Creality SPARKX i7 with CFS-lite, whose prints the user starts on the touchscreen. Use when the user asks to print something, make or design a printable part, find or download a model, estimate print time, slice a model, check or watch the printer, see which filament is loaded, or pause or cancel a print.
-version: 2.0.0
+version: 2.1.0
 ---
 
 # jmr-3d-print
@@ -14,7 +14,7 @@ node $S/printer.mjs status                 # what the printer is doing
 node $S/printer.mjs slots                  # filament in each slot and in the toolhead
 node $S/fetch-model.mjs <printables-url>   # files and licence; add --file <name> to download
 node $S/make-3mf.mjs --out part.3mf --part base.stl:1 --part text.stl:2
-node $S/slice.mjs part.3mf                 # writes sliced/part.gcode and prints a summary
+node $S/slice.mjs part.3mf                 # writes sliced/part.gcode, .stl, -plate.png, -view.png and a stats block
 node $S/printer.mjs upload sliced/part.gcode
 node $S/printer.mjs watch --wait 10        # background; exits when the job ends
 ```
@@ -24,7 +24,7 @@ node $S/printer.mjs watch --wait 10        # background; exits when the job ends
 A print is a physical job that runs for minutes to hours with a nozzle near 220 °C, so these rules work like the deploy rule.
 
 1. **The user starts every print.** On the SPARKX i7 profile (`"start": "screen"`) the user starts the file on the touchscreen and `printer.mjs start` refuses. That is the only start method that works there. It also means a person is at the printer and sees the bed. On printers whose profile allows API starts, start only when the user asked for this print in their current message and pass `--yes`. An earlier request, a plan or "go ahead with the design" does not count.
-2. **Show the slice summary before the user starts**: size, estimated time, grams of plastic, which colour goes in which slot, every colour swap with its height and the print order. Compare the colours with `printer.mjs slots` and say so if a colour the model needs is not loaded.
+2. **Show the full stats block before the user starts.** Paste the grouped `slice.mjs` stdout (Files / Print / Filament / Colour swaps / Tips / Problems) unchanged, including after `slice.mjs check`. Open the PNG previews when that helps the user check colours. Compare colours with `printer.mjs slots` and say so if a needed colour is not loaded. After design-only work (no slice yet), still report part names, overall size (W × D × H mm) and filament/colour per part in the same grouped style.
 3. **Ask the user to check the bed is empty and clean.** The SPARKX i7 camera only streams video to a browser, so the scripts can't take a picture of the bed. A part left on the bed, or purge strips from an earlier start, will catch the nozzle.
 4. Reading status, listing slots, downloading, slicing and uploading are always fine. Uploading does not start anything.
 5. Pause or cancel at once if `watch` or `status` shows something wrong (an unexpected pause, a start routine that repeats, temperatures far off target, an error), then tell the user what you saw. Never resume a paused print without asking: it may have paused for a runout, a tangle or a clog the user has to clear.
@@ -89,11 +89,13 @@ node $S/slice.mjs check <file.gcode>
 - `--quality` picks one of the printer's official presets from `profiles/<printer>/processes/`. The SPARKX i7 has 0.12mm-fine, 0.16mm-standard, 0.20mm-standard (default), 0.20mm-strength, 0.24mm-standard, 0.28mm-extra-draft and 0.20mm-spiral-vase. Finer layers look smoother but take much longer: the waste bin sliced to 8 h at 0.16 mm and 5 h 45 min at 0.20 mm. Offer the trade-off for prints over about 2 hours.
 - `--set` changes any setting the profile defines, for example `sparse_infill_density=25%`, `wall_loops=3`, `enable_support=1` or `print_sequence=by object`. An unknown name is an error, so typos can't slip through.
 - Colours come from `--colours`, else from the slots loaded right now. They go into the file so the touchscreen proposes the right slot for each colour.
-- A `PROBLEM:` line or exit code 2 means the G-code fails a check (off the bed, too tall, empty or missing the multicolour flag). Fix it; never upload it anyway. Exit code 1 is a slicer error with its log. `TIP:` lines suggest a cheaper way to print.
+- A successful slice always writes four siblings under `--out` (default `sliced/` next to the model): `<name>.gcode`, `<name>.stl` (one merged mesh of the input design), `<name>-plate.png` (top-down colour plate) and `<name>-view.png` (angled colour render). Missing STL/PNG after G-code is a hard failure. Previews use the input model (not Orca's arranged plate).
+- A `PROBLEM:` line or exit code 2 means the G-code fails a check (off the bed, too tall, empty or missing the multicolour flag). Fix it; never upload it anyway. Exit code 1 is a slicer error or a failed STL/PNG write. `TIP:` lines suggest a cheaper way to print.
+- `slice.mjs check` prints the same stats block and lists sibling STL/PNG paths when those files already exist next to the G-code.
 
 ### 5. Offer the print
 
-Give the user the summary in plain words, for example: "The tag is 58 x 30 x 3.6 mm and takes about 14 minutes and 4.1 g of PLA. It prints black from slot A, then swaps to white at 1.4 mm, orange at 2.2 mm and blue at 2.8 mm. Shall I put it on the printer?" Then wait.
+Paste the grouped stats block from the slice as-is. Add one plain sentence if useful, for example: "Shall I put it on the printer?" Then wait. Do not offer upload without that block.
 
 ### 6. Upload, start and watch
 

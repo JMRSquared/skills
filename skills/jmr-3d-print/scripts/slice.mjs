@@ -16,7 +16,7 @@ import {
   boxSlots,
   checkSummary,
   flattenProfile,
-  formatDuration,
+  formatSliceSummary,
   indexVendorProfiles,
   loadConfig,
   loadProfile,
@@ -26,8 +26,10 @@ import {
   parsePrintableArea,
   patchForOrca,
   setFooterColours,
+  sliceArtifactPaths,
   stripStartToolchange,
   summarizeGcode,
+  writeSliceArtifacts,
 } from './lib.mjs'
 
 const ORCA_FLATPAK = 'com.orcaslicer.OrcaSlicer'
@@ -65,38 +67,33 @@ function orcaCommand(mounts) {
   return { cmd: 'flatpak', pre: ['run', ...fsFlags, '--command=orca-slicer', ORCA_FLATPAK] }
 }
 
-function printSummary(summary, problems, profile, gcodeFile) {
-  const colourOf = (tool) => (summary.colours[tool] ? ` (${summary.colours[tool]})` : '')
-  const swapLines = summary.swaps.slice(1).map((swap) => `  filament ${swap.tool + 1}${colourOf(swap.tool)} at Z ${swap.z} mm`)
-  const grams = summary.grams.map((g, i) => (g > 0 ? `filament ${i + 1}${colourOf(i)}: ${g} g` : null)).filter(Boolean)
-  const lines = [
-    `G-code: ${gcodeFile}`,
-    `Printer profile: ${profile.name} (${profile.printer})`,
-    `Estimated time: ${summary.seconds === null ? 'unknown' : formatDuration(summary.seconds)}`,
-    `Plastic: ${summary.totalGrams} g (${grams.join(', ')})`,
-    `Layers: ${summary.layers}, height ${summary.maxZ} mm, nozzle ${summary.nozzleTemp} °C, bed ${summary.bedTemp} °C, order ${summary.sequence ?? 'by layer'}`,
-    summary.bounds
-      ? `Footprint on the bed: X ${summary.bounds.minX.toFixed(1)}-${summary.bounds.maxX.toFixed(1)}, Y ${summary.bounds.minY.toFixed(1)}-${summary.bounds.maxY.toFixed(1)} mm`
-      : 'Footprint on the bed: none',
-    `First filament: ${summary.swaps[0] ? `${summary.swaps[0].tool + 1}${colourOf(summary.swaps[0].tool)}` : 'unknown'}`,
-    `Colour swaps: ${Math.max(summary.swaps.length - 1, 0)}`,
-    ...swapLines,
-    ...(summary.swaps.length > 10 && summary.sequence !== 'by object'
-      ? ['TIP: many swaps. If each object is one colour, slice again with --set "print_sequence=by object" so each object prints whole, one colour at a time.']
-      : []),
-    ...problems.map((problem) => `PROBLEM: ${problem}`),
-  ]
-  console.log(lines.join('\n'))
+function printSummary(summary, problems, profile, artifacts) {
+  console.log(formatSliceSummary(summary, problems, profile, artifacts))
 }
 
-function report(gcodeFile, profile, asJson) {
+function siblingArtifacts(gcodeFile) {
+  const dir = path.dirname(gcodeFile)
+  const base = path.basename(gcodeFile, '.gcode')
+  const paths = sliceArtifactPaths(dir, base)
+  return {
+    gcode: gcodeFile,
+    stl: fs.existsSync(paths.stl) ? paths.stl : null,
+    platePng: fs.existsSync(paths.platePng) ? paths.platePng : null,
+    viewPng: fs.existsSync(paths.viewPng) ? paths.viewPng : null,
+  }
+}
+
+function report(gcodeFile, profile, asJson, artifacts = siblingArtifacts(gcodeFile)) {
   const summary = summarizeGcode(fs.readFileSync(gcodeFile, 'utf8'))
   const problems = checkSummary(summary, { bed: profile.bed, maxHeight: profile.maxHeight })
   if ((profile.postprocess ?? []).includes('multicolour-header') && !summary.multicolour) {
     problems.push('The header has no "; multicolor_method = 1" line, so this printer would skip every colour swap.')
   }
-  if (asJson) console.log(JSON.stringify({ gcode: gcodeFile, profile: profile.name, ...summary, problems }, null, 2))
-  else printSummary(summary, problems, profile, gcodeFile)
+  if (asJson) {
+    console.log(JSON.stringify({ profile: profile.name, ...summary, problems, artifacts }, null, 2))
+  } else {
+    printSummary(summary, problems, profile, artifacts)
+  }
   return problems.length ? 2 : 0
 }
 
@@ -206,11 +203,32 @@ async function slice(model, flags) {
     if (!POSTPROCESS[step]) fail(`Unknown post-process step "${step}" in ${profile.name}.`)
     gcode = POSTPROCESS[step](gcode, colours)
   }
-  const target = path.join(outDir, `${path.basename(modelFile).replace(/\.(3mf|stl)$/i, '')}.gcode`)
+  const baseName = path.basename(modelFile).replace(/\.(3mf|stl)$/i, '')
+  const target = path.join(outDir, `${baseName}.gcode`)
   fs.writeFileSync(target, gcode)
   fs.rmSync(plate)
+  let artifacts
+  try {
+    artifacts = writeSliceArtifacts({
+      modelFile,
+      outDir,
+      baseName,
+      colours,
+      bed: profile.bed,
+    })
+  } catch (error) {
+    for (const file of [path.join(outDir, `${baseName}.stl`), path.join(outDir, `${baseName}-plate.png`), path.join(outDir, `${baseName}-view.png`)]) {
+      if (fs.existsSync(file)) fs.rmSync(file)
+    }
+    fail(`Wrote G-code but failed to write STL/PNG previews: ${error.message}`)
+  }
   if (!colours.length) console.log('NOTE: no slot colours (printer unreachable and no --colours), so the touchscreen shows placeholder colours.')
-  return report(target, profile, flags.json)
+  return report(target, profile, flags.json, {
+    gcode: target,
+    stl: artifacts.stl,
+    platePng: artifacts.platePng,
+    viewPng: artifacts.viewPng,
+  })
 }
 
 function buildProfile(flags) {
