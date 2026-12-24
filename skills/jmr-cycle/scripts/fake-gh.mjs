@@ -29,8 +29,15 @@ const flag = (name) => {
 const flags = (name) => args.flatMap((a, i) => (a === `--${name}` ? [args[i + 1]] : []))
 const stdin = () => readFileSync(0, 'utf8')
 const USER = process.env.FAKE_GH_USER || 'owner'
-const comment = (s, issue, body) =>
-  s.comments.push({ id: ++s.commentCounter, issue: Number(issue), body, author: USER, createdAt: new Date().toISOString() })
+const comment = (s, issue, body, attachments = []) =>
+  s.comments.push({
+    id: ++s.commentCounter,
+    issue: Number(issue),
+    body,
+    author: USER,
+    createdAt: new Date().toISOString(),
+    ...(attachments.length ? { attachments } : {}),
+  })
 
 const pick = (obj, fields) => Object.fromEntries(fields.split(',').map((f) => [f, obj[f]]))
 const issueOut = (s, issue) => ({
@@ -78,7 +85,8 @@ try {
     for (const l of flags('remove-label')) issue.labels = issue.labels.filter((x) => x !== l)
   } else if (key === 'issue view') out = JSON.stringify(pick(issueOut(s, find(args[2])), flag('json')))
   else if (key === 'issue comment') {
-    comment(s, args[2], flag('body'))
+    const body = flag('body-file') === '-' ? stdin() : flag('body')
+    comment(s, args[2], body, flags('attach'))
   } else if (key === 'issue close') {
     find(args[2]).state = 'CLOSED'
     comment(s, args[2], flag('comment'))
@@ -93,6 +101,18 @@ try {
     const pr = s.prs.find((p) => p.number === Number(args[2]))
     const comments = (pr.comments ?? []).map((c) => ({ author: { login: c.author }, body: c.body, createdAt: c.createdAt }))
     out = JSON.stringify(pick({ ...pr, comments, commits: pr.commits ?? [] }, flag('json')))
+  } else if (key === 'pr comment') {
+    const pr = s.prs.find((p) => p.number === Number(args[2]))
+    pr.comments = [...(pr.comments ?? []), { author: USER, body: flag('body'), createdAt: new Date().toISOString() }]
+  } else if (key === 'pr merge') {
+    const pr = s.prs.find((p) => p.number === Number(args[2]))
+    if (pr.mergeFails) {
+      process.stderr.write('Pull request is not mergeable: the merge commit cannot be cleanly created.\n')
+      code = 1
+    } else {
+      pr.state = 'MERGED'
+      pr.mergedWith = args.includes('--merge') ? 'merge' : 'squash'
+    }
   } else if (key === 'api user') {
     out = JSON.stringify({ login: USER })
   } else if (key === 'pr checks') {
