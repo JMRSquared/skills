@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="assets/vendor/gsap.min.js"></script>
+    <script src="assets/timing.js"></script>
+    <style>
+      @font-face {
+        font-family: "Instrument Serif";
+        src: url("assets/fonts/InstrumentSerif-Regular.ttf") format("truetype");
+        font-weight: 400;
+      }
+      @font-face {
+        font-family: "Instrument Serif";
+        src: url("assets/fonts/InstrumentSerif-Italic.woff2") format("woff2");
+        font-style: italic;
+        font-weight: 400;
+      }
+      @font-face {
+        font-family: "Inter";
+        src: url("assets/fonts/Inter-var.ttf") format("truetype");
+        font-weight: 100 900;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #0b0a09;
+      }
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
+      /* Every shot fills the frame. Nothing sits in a box. */
+      .shot {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      /* A few words over the picture, set like a film title: serif, white, a soft shadow to read on any shot. */
+      .words {
+        position: absolute;
+        left: 84px;
+        right: 84px;
+        z-index: 10;
+        font-family: "Instrument Serif", serif;
+        font-size: 92px;
+        line-height: 1.02;
+        letter-spacing: -0.01em;
+        color: #fbf7f0;
+        text-shadow: 0 2px 28px rgba(10, 8, 6, 0.45);
+      }
+      .words em {
+        font-style: italic;
+      }
+      .small {
+        font-family: "Inter", sans-serif;
+        font-weight: 500;
+        font-size: 40px;
+        letter-spacing: 0.01em;
+      }
+      .w {
+        display: inline-block;
+        opacity: 0;
+      }
+      #end-logo {
+        position: absolute;
+        left: 50%;
+        top: 760px;
+        width: 560px;
+        transform: translateX(-50%);
+        opacity: 0;
+        z-index: 10;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="20" data-width="1080" data-height="1920" data-fps="24">
+      <!-- One <video> per scene in film.json, with the same id. sync sets its start, length and speed. -->
+      <video id="open" class="shot clip" src="assets/shots/open.mp4" muted data-start="0" data-duration="4" data-track-index="0"></video>
+      <video id="hook" class="shot clip" src="assets/shots/hook.mp4" muted data-start="4" data-duration="5" data-track-index="0"></video>
+      <video id="end" class="shot clip" src="assets/shots/end.mp4" muted data-start="9" data-duration="11" data-track-index="0"></video>
+
+      <!-- Words only where they carry the idea: the hook, the offer, the address. Replace every data-placeholder. -->
+      <div id="hook-words" class="words" style="bottom: 260px" data-placeholder>
+        <span class="w">Hook</span> <span class="w">words</span> <span class="w"><em>here.</em></span>
+      </div>
+      <div id="end-words" class="words" style="top: 1060px; text-align: center" data-placeholder>
+        <span class="w small" data-word="site">site.com</span>
+      </div>
+      <img id="end-logo" src="assets/logo.svg" alt="" data-placeholder />
+
+      <audio id="mix" src="assets/audio/mix.wav" data-start="0" data-duration="20" data-track-index="9"></audio>
+    </div>
+
+    <script>
+      // Every time comes from assets/timing.js, which sync writes from the voice and the music.
+      const T = window.TIMING;
+      const tl = gsap.timeline({ paused: true });
+      const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+      // Each word on screen rises out of a soft blur the moment the voice says it, then they leave together.
+      function say(sceneId) {
+        const s = T.scenes[sceneId];
+        const box = document.getElementById(sceneId + '-words');
+        if (!s || !box) return;
+        const spoken = s.words || [];
+        let cursor = 0;
+        let lastAt = s.say ?? s.start;
+        box.querySelectorAll('.w').forEach((el) => {
+          const want = norm(el.dataset.word || el.textContent);
+          let at = null;
+          for (let i = cursor; i < spoken.length; i += 1) {
+            if (norm(spoken[i].w) === want) {
+              at = spoken[i].at;
+              cursor = i + 1;
+              break;
+            }
+          }
+          if (at === null) at = lastAt;
+          lastAt = at;
+          tl.fromTo(el, { opacity: 0, y: 24, filter: 'blur(12px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.5, ease: 'power3.out' }, Math.max(s.start, at - 0.04));
+        });
+        if (sceneId !== 'end') {
+          tl.to(box.querySelectorAll('.w'), { opacity: 0, filter: 'blur(8px)', duration: 0.3, ease: 'power2.in' }, s.end - 0.32);
+        }
+      }
+      Object.keys(T.scenes).forEach(say);
+
+      // The logo settles over the last shot.
+      const E = T.scenes.end;
+      if (E) tl.fromTo('#end-logo', { opacity: 0, y: 18, filter: 'blur(10px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 1, ease: 'power3.out' }, E.start + 0.2);
+
+      // Every shot breathes: a slow push that hides the generated clip's own stillness at its ends.
+      document.querySelectorAll('video.shot').forEach((v) => {
+        const s = T.scenes[v.id];
+        if (s) tl.fromTo(v, { scale: 1.0 }, { scale: 1.06, duration: s.end - s.start, ease: 'none' }, s.start);
+      });
+
+      // Fade up from black and down to black.
+      tl.fromTo('#root', { opacity: 0 }, { opacity: 1, duration: 0.5, ease: 'power1.out' }, 0);
+      tl.to('#root', { opacity: 0, duration: 0.6, ease: 'power1.in' }, T.duration - 0.6);
+      tl.set({}, {}, T.duration);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines['main'] = tl;
+    </script>
+  </body>
+</html>

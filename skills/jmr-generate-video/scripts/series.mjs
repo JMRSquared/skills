@@ -2,7 +2,8 @@
 // Keeps the films of one series from sharing a template. Each film's SPEC.md lists its
 // devices under "## Devices"; this compares them with the last films in the same series.
 // Three reels for one client ended on the same fake comment box with the same caption pill,
-// and each one passed every check on its own.
+// and each one passed every check on its own. Films made before v7 listed captions in place of
+// idea; they are still compared on the devices both lists share.
 //
 //   series.mjs <out> [--series <name>] [--log <file>]
 //
@@ -15,7 +16,9 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const REQUIRED = ['opening', 'captions', 'end card', 'call to action', 'transitions'];
+// The v7 board (references/idea.md): the first drawing, the one idea, how scenes change,
+// the last held picture and the ask.
+export const REQUIRED = ['opening', 'idea', 'transitions', 'end card', 'call to action'];
 export const COMPARED_FILMS = 5;
 // Share of content words two descriptions have in common before they count as one device.
 export const SAME_DEVICE = 0.5;
