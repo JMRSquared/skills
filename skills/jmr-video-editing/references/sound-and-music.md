@@ -23,7 +23,7 @@
 Never let an agent invent random synthesized audio on the fly without curation. Use a dedicated open-source sound library and restrict each project to a small curated palette of 8 to 15 clean sounds in `<out>/sounds/`:
 
 - Earshot (`https://github.com/Leonxlnx/earshot`, MIT): CPU-only code-rendered sound effects designed for coding agents.
-- Local SFX generator in the sibling `jmr-generate-video` skill (`<skill-dir>/../jmr-generate-video/scripts/make-sfx.py` and `references/sound-effects.md`).
+- Local SFX generator in this skill (`<skill-dir>/scripts/make-sfx.py` and [sound-effects.md](sound-effects.md)).
 
 Sound effect rules:
 - Every sound effect must match a visible event on screen (a transition whoosh, a UI click, a kinetic text pop, a beat impact).

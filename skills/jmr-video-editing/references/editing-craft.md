@@ -15,6 +15,9 @@ When the user supplies a reference video (local file or URL), treat it as the bl
 When the user gives no reference, apply these proven short-form portrait defaults (under 3 minutes):
 
 - First 2 seconds: open on the strongest visual or clearest hook line. Never open on silence, a slow fade from black or an empty title card.
+- Open-and-close loops for spoken A-roll: order and trim story or explainer beats so each line answers the question raised by the line before it and opens the next small question. Keep every beat grounded in what the speaker actually said, with no clickbait.
+- Visual countdown hook (when raw footage includes a staged setup): open on a safe staged visual countdown or unresolved action, place the product or main message between the setup and the expected payoff and either pay it off at the end or cut right before the payoff so the unresolved moment carries viewers through the message.
+- Framed-speaker explainer layout (optional for talking-head clips): place the speaker in a rounded card on the upper half over a clean light background, put bold captions with accent words in the middle and animate simple minimal diagrams in the lower half as each point is spoken.
 - Visual cadence: change something meaningful on screen every 2 to 4 seconds (cut to B-roll, subtle 1.06x to 1.12x punch-in, animated callout or clean graphic beat).
 - Chronological storytelling: when editing multi-clip raw footage from an event, trip or build log, use `recordedAt` from `inventory.json` to keep events in a natural timeline unless a cold-open flash-forward hook works better.
 - Portrait safe zones (1080x1920): keep captions and key graphics between Y=240px and Y=1480px and inside 72px horizontal margins so TikTok, Reels and Shorts UI chrome never covers text.

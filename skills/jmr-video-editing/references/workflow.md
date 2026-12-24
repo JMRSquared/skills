@@ -56,6 +56,7 @@ Lock timing before generating any graphics.
      node "$CLI" silences <clip-path> --noise -32dB --min-duration 0.45
      ```
    - Remove retakes (keep the cleanest take of each line), filler words and long dead air while preserving natural breathing pauses so sentences never clip early.
+   - When cutting spoken story or explainer A-roll, order beats with open-and-close loops so each beat answers the previous question and sets up the next beat. If the footage includes a staged visual countdown or setup/payoff moment, open with the setup and place the core message before the payoff.
    - Verify lip sync when audio and video come from separate devices (check for a clap test or measure offset before cutting).
 
 2. For visual-only or music-driven edits (no spoken A-roll):
@@ -92,7 +93,7 @@ Why per-beat clips matter:
 - When a single beat needs a visual tweak, caption fix or timing nudge, you only re-render that 0.4 to 5 second beat instead of the entire video.
 
 Independent verification pass:
-- Before stitching, have a fresh subagent or reviewer that did not author the beat inspect contact sheets of the rendered beat frames (or run `"$HF_HELPER" look <beat.mp4>` and inspect the stills yourself when subagents are unavailable).
+- Before stitching, have a fresh subagent or reviewer that did not author the beat inspect contact sheets of the rendered beat frames (or run `node <skill-dir>/scripts/look.mjs <beat.mp4>` and inspect the stills yourself when subagents are unavailable).
 - Fix any clipped text, awkward crop, broken transition frame, dead static hold or off-style graphic by re-rendering only the affected beat.
 
 ## Step 5: Sound design and music mix

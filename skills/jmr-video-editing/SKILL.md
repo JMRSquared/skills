@@ -60,6 +60,11 @@ Read and follow these three reference files in order:
 2. [references/editing-craft.md](references/editing-craft.md): matching a reference video's pacing and look, editing without a reference, portrait safe zones, templates and multi-hook/recolor variations.
 3. [references/sound-and-music.md](references/sound-and-music.md): music sourcing, beat-grid alignment, Earshot / local curated SFX and voice-first audio mixing levels.
 
+Read these when the edit calls for them:
+
+- [references/paper-inserts.md](references/paper-inserts.md): paper inserts and editorial match-cuts (highlighter, comment ring, torn headline, magnifying glass, hand-drawn text trail) with a starter preset in `assets/paper-inserts/`.
+- [references/saas-explainer-motion.md](references/saas-explainer-motion.md): a step progress tracker, a scanner highlight bar over proof and a dark-to-light flip for key reveals, for software explainers.
+
 ## Done checklist
 
 Do not call an edit complete until all of these are verified:
