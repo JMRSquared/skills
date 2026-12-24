@@ -12,6 +12,7 @@ version: 1.0.0
 - `jmr-build-test-lint-gate` — `yarn build && yarn test && yarn lint:fix` before "done".
 - `jmr-plain-language`: plain-language prose and published content everywhere; no puffery words, em dashes, slogans or sycophantic openers. Website copy and video scripts must pass its check.
 - `jmr-herdr`: inside Herdr only. Helpers run as visible agents in panes beside you; servers and the gate get their own panes. `node <jmr-herdr dir>/scripts/helper.mjs spawn|run|wait|read|list|close`.
+- `jmr-credit-saver`: routes planning, risky reviews and stuck-worker unblocking to the top model while delegating scoped implementation, tests and lookups to cheaper models; supports per-agent defaults and `~/.config/jmr-credit-saver/models.json` overrides.
 
 **Tier 2 — description-activated (task-scoped):**
 
@@ -29,6 +30,7 @@ version: 1.0.0
 - `nativewind` — className-only styling, design tokens, dark / platform variants, `cssInterop`.
 - `react-native-skia` — Canvas hierarchy, Reanimated-driven shared values, memoized paths / shaders.
 - `sst-infra` — stage-based, single region, SST secrets.
+- `geekmidas-toolbox` — GeekMidas toolbox apps (`gkm`, `@geekmidas/*`): constructs for endpoints and infrastructure, secrets through `gkm`.
 - `naming-imports-exports` — camel/Pascal/kebab/snake, named exports, `~` alias.
 - `code-quality` — DRY, SRP, early returns, no `any`, Zod at boundaries, domain folders on any project.
 - `npm-local-publish` — Dia + TTY local npm publish when CI OIDC / Trusted Publishing fails; `/npm-local-publish`.
@@ -38,7 +40,7 @@ version: 1.0.0
 - `jmr-logo-design`: logo, wordmark, app icon or favicon from brief to SVG kit, with a concept checkpoint; `/premium-web-design` uses it when the brand has no logo; `/jmr-logo-design`.
 - `jmr-unslop`: audit an AI-looking screen and fix it pass by pass (spacing, color, icons, copy, type, layout, details, visuals, motion); used by `/premium-web-design` and inside `/jmr-cycle`; `/jmr-unslop`.
 - `jmr-design-taste`: tasteskill pinned to a read commit: company sites led by photographs, dealt palettes, real brand icons, Commons stand-in photos, copy-lint, perf and a browser finish gate; lends its tools to `/premium-web-design` and `/jmr-generate-video`; `/jmr-design-taste`.
-- `jmr-generate-video`: narrated portrait launch video from code, a URL, images, a PDF or a brief, directed and rendered locally by a pinned, audited Hyperframes; `/jmr-generate-video`.
+- `jmr-generate-video`: v7 cut-paper stop-motion advert: real product photos cut out on flat bright colour, words stamped as a natural local voice says them, 12 drawings a second and licensed music edited to the voice (feed 4:5, usually 15 to 30 s); `/jmr-generate-video`.
 - `jmr-video-editing`: edit raw footage and B-roll into a beat-synced MP4 (portrait, under 3 min by default) with HyperFrames, FFmpeg, recording dates and optional reference video matching; `/jmr-video-editing`.
 - `jmr-survey-form`: customer discovery survey as a Google Form, built in your own Google account; `/jmr-survey-form`.
 - `jmr-file-share`: copy files into mounted shared storage (`JMR_SHARE_ROOT`, default `/mnt/tank/media/herdr`) so other devices can open them; on demand only.
@@ -59,7 +61,7 @@ version: 1.0.0
 - `jmr-logo-design`: `/jmr-logo-design`: three tested logo concepts, then the kit for the one you pick.
 - `jmr-unslop`: `/jmr-unslop`: audit, one direction for your approval, then nine fix passes.
 - `jmr-design-taste`: `/jmr-design-taste`: a company site built and checked with tasteskill.
-- `jmr-generate-video`: `/jmr-generate-video` (alias `/generate-video`): local launch video via a pinned, audited Hyperframes, portrait with a Kokoro voiceover by default.
+- `jmr-generate-video`: `/jmr-generate-video` (alias `/generate-video`): a short cut-paper stop-motion advert made locally on a pinned HyperFrames, with cut-out product photos, stamped type and a score written for each film.
 - `jmr-video-editing`: `/jmr-video-editing`: modular six-step video editor for raw footage, B-roll, music beats and optional reference videos, rendering per-beat clips to MP4 locally across any AI agent.
 - `jmr-survey-form`: `/jmr-survey-form`: 10-question discovery survey and pilot sign-up form, with the promo video on top.
 - `jmr-grill-me`: `/jmr-grill-me`: numbered rounds of questions about a plan or idea until every decision is settled; changes nothing until you confirm.
@@ -76,7 +78,7 @@ version: 1.0.0
 - `/npm-local-publish` — publish to npm via Dia + TTY when Trusted Publishing is unavailable.
 - `/pngimg-assets` — search and download transparent PNGs from pngimg.com.
 - `/gltf-assets` — search and download glTF/GLB models and HDRIs.
-- `/jmr-generate-video` or `/generate-video`: catchy narrated launch video, portrait by default; say landscape, male voice or no voice to change it.
+- `/jmr-generate-video` or `/generate-video`: a cut-paper advert in 4:5 with a voice chosen for the brand and music found for its mood; say square, story, wide, a voice ("a British man") or a mood ("funky") to change it.
 - `/jmr-video-editing`: edit raw footage and B-roll into a beat-synced MP4 (portrait, under 3 min by default), optionally matching a reference video or URL.
 - `/jmr-survey-form`: build a customer discovery survey as a Google Form.
 - `/jmr-grill-me`: get interviewed about a plan, decision or idea before acting on it.
@@ -85,6 +87,6 @@ version: 1.0.0
 - `/jmr-design-taste`: build a company site led by photographs, checked in a real browser.
 - `/jmr-image` — search and download photography (Unsplash needs `UNSPLASH_ACCESS_KEY`; Pexels needs `PEXELS_API_KEY`; pngimg fallback is CC BY-NC).
 
-Slash commands are native to Claude Code and OpenCode. In agents without slash-command support (Cursor, Windsurf, Cline, Copilot, Codex, Gemini CLI), invoke the underlying skill by loading `skills/<name>/SKILL.md` or asking the agent to apply the skill's behaviour.
+Slash commands are native to Claude Code, Antigravity (`agy`) and OpenCode. In agents without slash-command support (Cursor, Windsurf, Cline, Copilot, Codex, Gemini CLI), invoke the underlying skill by loading `skills/<name>/SKILL.md` or asking the agent to apply the skill's behaviour.
 
 **Stop:** `stop jmrsquared` or `normal mode` clears session activation.

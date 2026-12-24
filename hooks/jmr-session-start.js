@@ -14,6 +14,10 @@ const {
 // tier-1 skill bodies run past 25k. Inject the condensed rule body every
 // other agent gets; the full skills stay available on demand. The repo and
 // plugin keep it in ../rules; the standalone install copies it alongside.
+function stripFrontmatter(text) {
+  return text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n*/, '');
+}
+
 function readRules() {
   const candidates = [
     path.join(__dirname, '..', 'rules', 'jmrsquared-activate.md'),
@@ -21,7 +25,7 @@ function readRules() {
   ];
   for (const p of candidates) {
     try {
-      return fs.readFileSync(p, 'utf8').trim();
+      return stripFrontmatter(fs.readFileSync(p, 'utf8')).trim();
     } catch (_) { /* try the next location */ }
   }
   return '';
@@ -61,16 +65,30 @@ function checkStatuslineConfigured() {
   const parts = [];
   if (rules) parts.push(adaptHerdrSection(rules));
 
-  if (!process.argv.includes('--cursor') && !checkStatuslineConfigured()) {
+  const isCursor = process.argv.includes('--cursor');
+  const isAgy = process.argv.includes('--agy') || process.argv.includes('--antigravity');
+
+  if (!isCursor && !isAgy && !checkStatuslineConfigured()) {
     parts.push(
       '\n_Tip: the jmrsquared-standards statusline shows `[JMR: <branch>@<stage>]`. Add `hooks/jmr-statusline.sh` to your Claude Code `settings.json` `statusLine.command` to enable it._'
     );
   }
 
-  // Cursor's sessionStart hook takes JSON and injects `additional_context`;
+  // Cursor's sessionStart hook takes JSON with `additional_context`;
+  // Antigravity's SessionStart hook takes JSON with `injectSteps`;
   // Claude Code injects plain stdout.
-  if (process.argv.includes('--cursor')) {
+  if (isCursor) {
     process.stdout.write(JSON.stringify({ additional_context: parts.join('\n\n') }));
+  } else if (isAgy) {
+    process.stdout.write(JSON.stringify({
+      injectSteps: [
+        {
+          systemMessage: {
+            systemMessage: parts.join('\n\n'),
+          },
+        },
+      ],
+    }));
   } else {
     process.stdout.write(parts.join('\n\n'));
     process.stdout.write('\n');

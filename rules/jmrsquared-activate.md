@@ -1,3 +1,8 @@
+---
+trigger: always_on
+description: jmrsquared coding standards — always-on rules for every session.
+---
+
 # jmrsquared Coding Standards — Always-On Rules
 
 These rules apply in every session, in every worktree, regardless of the task. Task-scoped skills in `skills/` are available on top of these.
@@ -62,6 +67,20 @@ Apply these rules by default to all prose you write: chat replies, commit messag
 
 ---
 
+## Credit saver (`jmr-credit-saver`)
+
+Route work by model tier to save usage credits without skipping quality gates:
+
+- **Plan on `planner`** (top model): architecture, multi-file plans, risky changes (auth, payments, migrations, infra) and unblocking stuck work.
+- **Execute on `worker` or `scout`** (cheaper models): scoped implementation from a clear plan, tests, routine fixes and read-only lookups. Pass the tier's model parameter to subagents (or `-- --model <id>` to `jmr-herdr` `spawn`).
+- **Escalate stuck workers to `planner`:** after two failed attempts on the same error, scope drift or hidden ambiguity, stop the cheaper model and send `planner` a compact packet (goal, diff, trimmed error, what was tried) for review and correction. Cap at two escalation rounds before asking the user.
+- **Keep context lean:** batch independent tool calls, pass file paths instead of pasting whole files, run narrow checks while iterating and run the full build/test/lint gate once before finishing.
+- **Gemini models:** never use `carbon`; use `neon` as the stronger (`planner`) model.
+
+Full workflow, agent mappings and local overrides (`~/.config/jmr-credit-saver/models.json`): `skills/jmr-credit-saver/SKILL.md`.
+
+---
+
 ## Inside Herdr (`jmr-herdr`)
 
 Applies only when `HERDR_ENV=1`, which means you run in a [Herdr](https://herdr.dev) pane. Outside Herdr, skip this section.
@@ -89,6 +108,7 @@ The following task-scoped skills activate when the relevant files are edited. Th
 - `jmr-design-taste`: tasteskill, pinned. Builds company sites led by photographs and lends `premium-web-design` and `jmr-generate-video` its palettes, brand icons, photographs, copy-lint and perf through `scripts/taste.sh`.
 - `react-native`, `nativewind`, `react-native-skia` — mobile (Expo + Skia).
 - `sst-infra` — infrastructure.
+- `geekmidas-toolbox`: GeekMidas toolbox apps. Endpoints and infrastructure are constructs in `@geekmidas/*`. Secrets go through `gkm`. Do not add a second API stack beside it. `gkm deploy` needs an explicit deploy request.
 - `naming-imports-exports`, `code-quality` — everything.
 - `jmr-3d-print`: find, design, slice and print on the user's 3D printer over the LAN. Show the slice summary and ask the user to check the bed before any print. The user starts prints on the touchscreen; never install printer firmware or edit its config unasked.
 

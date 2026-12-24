@@ -4,7 +4,7 @@
 
 - **Branch:** `main`
 - **Stage:** n/a (standards distribution; no app deploy stage)
-- **Notes:** `/jmr-cycle` runs fast: steps 6 to 8 are one pipeline (review as each pull request opens, merge as each is approved), pull requests run `milestone.json` `check` and the full gate runs once per wave, worktrees hard-link `node_modules` through `cycle.mjs install`, and claims expire after 30 minutes. Canonical edits in `skills/` and `rules/` only. Kit tests: `node --test skills/premium-web-design/kit/*.test.mjs`. Cycle tests: `node --test skills/jmr-cycle/scripts/*.test.mjs`. Plain-language checker tests: `node --test skills/jmr-plain-language/scripts/*.test.mjs`. Video check tests (look, captions, series): `node --test skills/jmr-generate-video/scripts/*.test.mjs`. Video editing tests: `node --test skills/jmr-video-editing/scripts/*.test.mjs`. 3D print tests: `node --test skills/jmr-3d-print/scripts/*.test.mjs`.
+- **Notes:** `/jmr-cycle` runs fast: steps 6 to 8 are one pipeline (review as each pull request opens, merge as each is approved), pull requests run `milestone.json` `check` and the full gate runs once per wave, worktrees hard-link `node_modules` through `cycle.mjs install`, and claims expire after 30 minutes. Canonical edits in `skills/` and `rules/` only. Kit tests: `node --test skills/premium-web-design/kit/*.test.mjs`. Cycle tests: `node --test skills/jmr-cycle/scripts/*.test.mjs`. Plain-language checker tests: `node --test skills/jmr-plain-language/scripts/*.test.mjs`. Video check tests (look, series, music, voice, sync): `node --test skills/jmr-generate-video/scripts/*.test.mjs`. Video editing tests (including its footage `look`): `node --test skills/jmr-video-editing/scripts/*.test.mjs`. 3D print tests: `node --test skills/jmr-3d-print/scripts/*.test.mjs`. Credit-saver tests: `node --test skills/jmr-credit-saver/scripts/*.test.mjs`.
 
 ## Purpose
 
@@ -42,11 +42,12 @@ README = product front door. Non-technical engineers read it to decide if jmrsqu
 | `hooks/jmr-config.js` | Shared helpers — `safeWriteFlag`, worktree resolver. |
 | `.claude-plugin/marketplace.json` | Claude Code marketplace manifest. |
 | `.claude-plugin/plugin.json` | Claude Code plugin manifest (SessionStart + statusline). |
+| `.antigravity-plugin/plugin.json` | Antigravity (`agy`) native plugin manifest. |
 | `gemini-extension.json` | Gemini CLI extension manifest. |
 | `.codex/config.toml` | Enables Codex hooks feature for repo-local auto-start. |
 | `.codex/hooks.json` | Codex SessionStart hook. |
 
-These five manifest files are canonical — NOT auto-generated from `rules/jmrsquared-activate.md` — so they are NOT overwritten by `.github/workflows/sync-skill.yml`. If the hook runtime paths (`hooks/jmr-session-start.js`, `hooks/jmr-statusline.sh`) ever move, update these manifests by hand.
+These six manifest files are canonical — NOT auto-generated from `rules/jmrsquared-activate.md` — so they are NOT overwritten by `.github/workflows/sync-skill.yml`. If the hook runtime paths (`hooks/jmr-session-start.js`, `hooks/jmr-statusline.sh`) ever move, update these manifests by hand.
 
 ### Auto-generated / auto-synced — do not edit directly
 

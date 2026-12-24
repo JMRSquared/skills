@@ -1,0 +1,11 @@
+{
+  "name": "jmrsquared-standards",
+  "version": "0.4.1",
+  "description": "jmrsquared coding standards — tier-1 always-on rules + tier-2 task-scoped skills.",
+  "author": {
+    "name": "JMRSquared",
+    "url": "https://github.com/JMRSquared"
+  },
+  "homepage": "https://github.com/jmrsquared/skills",
+  "repository": "https://github.com/jmrsquared/skills"
+}

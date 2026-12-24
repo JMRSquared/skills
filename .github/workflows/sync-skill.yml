@@ -31,7 +31,9 @@ jobs:
           SRC="rules/jmrsquared-activate.md"
           [ -f "$SRC" ] || { echo "missing $SRC"; exit 1; }
 
-          BODY="$(cat "$SRC")"
+          # Strip leading YAML frontmatter (used by Antigravity plugin rules)
+          # so downstream surfaces get the plain markdown body.
+          BODY="$(awk 'NR==1 && /^---$/{in_fm=1; next} in_fm && /^---$/{in_fm=0; next} !in_fm' "$SRC" | sed '/./,$!d')"
 
           mkdir -p .cursor/rules .windsurf/rules .clinerules .github
           {
