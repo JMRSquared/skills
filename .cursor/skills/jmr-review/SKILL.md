@@ -34,9 +34,12 @@ For every file in the diff, apply the matching tier-2 skill:
 | Better Auth (`better-auth`, `authClient`, auth API routes) | `better-auth`, `code-quality` |
 | A file using `useQuery` / `useMutation` via tRPC | `tanstack-trpc-query` |
 | An SST infra file (`infra/**`, `sst.config.ts`) | `sst-infra` |
+| A GeekMidas toolbox file (`gkm.config.ts`, an import from `@geekmidas/`) | `geekmidas-toolbox`, `kysley-db` when the file queries, `code-quality`, `naming-imports-exports` |
 | Any other `.ts`/`.tsx` | `code-quality`, `naming-imports-exports` |
 
 Always apply: `jmr-standing-rules`, `jmr-build-test-lint-gate`.
+
+When a diff deletes existing code, config or guards, apply Chesterton's Fence: verify why it was added before approving its removal so the change does not drop an intentional safeguard.
 
 ## Output format
 

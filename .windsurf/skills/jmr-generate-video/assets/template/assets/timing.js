@@ -1,0 +1,2 @@
+// A stand-in until the first sync, which writes the real times from the voice and the music.
+window.TIMING = {"duration": 20, "fps": 24, "bpm": 120, "beat": 0.5, "beats": [], "bars": [], "scenes": {"open": {"start": 0, "end": 4, "say": 0, "sayEnd": 4}, "hook": {"start": 4, "end": 9, "say": 4.2, "sayEnd": 6, "words": [{"w": "Hook", "at": 4.2, "end": 4.6}, {"w": "words", "at": 4.7, "end": 5.1}, {"w": "here", "at": 5.2, "end": 5.6}]}, "end": {"start": 9, "end": 20, "say": 9.2, "sayEnd": 11, "words": [{"w": "site", "at": 9.6, "end": 10}]}}};

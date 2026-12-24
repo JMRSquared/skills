@@ -1,0 +1,86 @@
+[
+ {
+  "id": "reyto",
+  "voice": "man, low-middle pitch, calm and measured",
+  "reader": "Martin Reyto",
+  "book": "The Great Gatsby (version 4)",
+  "url": "https://www.archive.org/download/thegreatgatsbyversion4_2402_librivox/greatgatsby4_01_fitzgerald_64kb.mp3",
+  "page": "https://librivox.org/the-great-gatsby-version-4-by-f-scott-fitzgerald/",
+  "start": 206.36,
+  "end": 217.57,
+  "pitchHz": 131,
+  "licence": "public domain (LibriVox)"
+ },
+ {
+  "id": "chenevert",
+  "voice": "man, American, warm and friendly",
+  "reader": "Phil Chenevert",
+  "book": "Peter Pan (version 5)",
+  "url": "https://www.archive.org/download/peterpan_2105_librivox/peterpan_02_barrie_64kb.mp3",
+  "page": "https://librivox.org/peter-pan-version-5-by-j-m-barrie/",
+  "start": 228.54,
+  "end": 240.27,
+  "pitchHz": 118,
+  "licence": "public domain (LibriVox)"
+ },
+ {
+  "id": "marksmith",
+  "voice": "man, American, deep and steady",
+  "reader": "Mark F. Smith",
+  "book": "Treasure Island (version 4)",
+  "url": "https://archive.org/download/treasure_island_1307_librivox/treasureisland_02_stevenson_64kb.mp3",
+  "page": "https://librivox.org/treasure-island-version-4-by-robert-louis-stevenson/",
+  "start": 230.76,
+  "end": 242.45,
+  "pitchHz": 109,
+  "licence": "public domain (LibriVox)"
+ },
+ {
+  "id": "keeble",
+  "voice": "man, English, clear and crisp",
+  "reader": "Peter John Keeble",
+  "book": "Dracula (version 5)",
+  "url": "https://www.archive.org/download/dracula_version_5_2012_librivox/dracula_02_stoker_64kb.mp3",
+  "page": "https://librivox.org/dracula-version-5-by-bram-stoker/",
+  "start": 224.46,
+  "end": 236.15,
+  "pitchHz": 147,
+  "licence": "public domain (LibriVox)"
+ },
+ {
+  "id": "wilson",
+  "voice": "man, middle pitch, easy and conversational",
+  "reader": "Adrian Wilson",
+  "book": "The Great Gatsby (version 2)",
+  "url": "https://www.archive.org/download/greatgatsby_2109_librivox/greatgatsby_02_fitzgerald_64kb.mp3",
+  "page": "https://librivox.org/the-great-gatsby-version-2-by-f-scott-fitzgerald/",
+  "start": 204.56,
+  "end": 216.13,
+  "pitchHz": 136,
+  "licence": "public domain (LibriVox)"
+ },
+ {
+  "id": "cori",
+  "voice": "woman, English, bright and precise",
+  "reader": "Cori Samuel",
+  "book": "Frankenstein (version 1)",
+  "url": "https://www.archive.org/download/frankenstein_cs_librivox/frankenstein_02_shelley_64kb.mp3",
+  "page": "https://librivox.org/frankenstein-or-the-modern-prometheus-1818-by-mary-wollstonecraft-shelley/",
+  "start": 223.46,
+  "end": 235.13,
+  "pitchHz": 219,
+  "licence": "public domain (LibriVox)"
+ },
+ {
+  "id": "kara",
+  "voice": "woman, American, low and warm",
+  "reader": "Kara Shallenberg",
+  "book": "The Great Gatsby",
+  "url": "https://www.archive.org/download/greatgatsby_2101_librivox/greatgatsby_02_fitzgerald_64kb.mp3",
+  "page": "https://librivox.org/the-great-gatsby-by-f-scott-fitzgerald/",
+  "start": 227.64,
+  "end": 238.79,
+  "pitchHz": 182,
+  "licence": "public domain (LibriVox)"
+ }
+]

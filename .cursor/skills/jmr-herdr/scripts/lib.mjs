@@ -14,6 +14,7 @@ const WIDE_PANE_COLS = 120
 // The user's own naming: one letter for the agent kind, then the project.
 const KIND_LETTERS = {
   claude: 'c',
+  agy: 'y',
   pi: 'p',
   cursor: 'u',
   opencode: 'o',
@@ -76,6 +77,10 @@ export const helperName = ({ kind, repo, role }) => {
 // more permission than the agent that started it.
 const PASSTHROUGH = {
   claude: { bare: ['--dangerously-skip-permissions'], valued: ['--permission-mode', '--model'] },
+  agy: {
+    bare: ['--dangerously-skip-permissions', '--sandbox'],
+    valued: ['--mode', '--model', '--effort', '--agent'],
+  },
   codex: {
     bare: ['--dangerously-bypass-approvals-and-sandbox', '--full-auto'],
     valued: ['--ask-for-approval', '-a', '--sandbox', '-s', '--model', '-m'],
@@ -96,6 +101,74 @@ export const inheritedFlags = (parentKind, helperKind, argv) => {
     }
   }
   return out
+}
+
+// Drop inherited model flags when explicit agentFlags override the model, so
+// callers such as jmr-credit-saver do not pass conflicting --model values.
+const MODEL_FLAGS = new Set(['--model', '-m'])
+export const mergeAgentFlags = (inherited, overrides = []) => {
+  if (!overrides.length) return [...inherited]
+  const overridesModel = overrides.some((arg) => MODEL_FLAGS.has(arg.split(/=(.*)/s)[0]))
+  if (!overridesModel) return [...inherited, ...overrides]
+  const filtered = []
+  for (let i = 0; i < inherited.length; i++) {
+    const arg = inherited[i]
+    const [flag, inline] = arg.split(/=(.*)/s)
+    if (MODEL_FLAGS.has(flag)) {
+      if (inline === undefined) i++
+      continue
+    }
+    filtered.push(arg)
+  }
+  return [...filtered, ...overrides]
+}
+
+export const extractModel = (argv = []) => {
+  let model = null
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    const [flag, inline] = arg.split(/=(.*)/s)
+    if (!MODEL_FLAGS.has(flag)) continue
+    if (inline !== undefined) model = inline || null
+    else if (i + 1 < argv.length) model = argv[++i] || null
+  }
+  return model
+}
+
+export const paneTitle = ({ role, name, model = null, tier = null }) => {
+  const tag = [tier, model].filter(Boolean).join(':')
+  return tag ? `${role} [${tag}] (${name})` : `${role} (${name})`
+}
+
+export const summarizeUsage = (entries = [], nowMs = Date.now()) => {
+  const byTier = {}
+  const byModel = {}
+  let escalations = 0
+  const helpers = entries.map((e) => {
+    const start = Date.parse(e.startedAt ?? '')
+    const end = e.finishedAt ? Date.parse(e.finishedAt) : nowMs
+    const minutes = Number.isFinite(start) && Number.isFinite(end) ? Math.max(0, Math.round((end - start) / 60000)) : 0
+    const tierKey = e.tier || 'unset'
+    const modelKey = e.model || 'default'
+    byTier[tierKey] ??= { count: 0, minutes: 0 }
+    byTier[tierKey].count += 1
+    byTier[tierKey].minutes += minutes
+    byModel[modelKey] ??= { count: 0, minutes: 0 }
+    byModel[modelKey].count += 1
+    byModel[modelKey].minutes += minutes
+    if (e.escalated) escalations += 1
+    return {
+      name: e.name,
+      role: e.role,
+      kind: e.kind ?? null,
+      tier: e.tier ?? null,
+      model: e.model ?? null,
+      state: e.state ?? 'unknown',
+      minutes,
+      escalated: Boolean(e.escalated),
+    }
+  })
+  return { totalHelpers: helpers.length, escalations, byTier, byModel, helpers }
 }
 
 // Where the next helper goes. The first splits off the parent; the rest

@@ -10,11 +10,11 @@ import { overlap, readDevices, repeats } from './series.mjs';
 const spec = (endCard) => `# Spec
 
 ## Devices
-- opening: the logo plate stamps over four parked cars
-- captions: white words on a cobalt pill near the bottom
+- opening: the price stamps onto a tomato field over the stand
+- idea: one stand holds a controller, a remote and a phone at once
 - end card: ${endCard}
-- call to action: ask which car was theirs
-- transitions: whip pans and a light flash
+- call to action: ask which colour they would pick
+- transitions: a cobalt sheet slides over from the left
 
 ## Sound
 `;

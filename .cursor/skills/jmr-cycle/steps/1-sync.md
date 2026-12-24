@@ -1,7 +1,6 @@
-# Step 1: sync the base branch
+# Step 1: settle a base-branch sync
 
-Run `git merge --no-edit origin/<base>` in the orchestrator. Syncing never stops the build: steps 2 to 8 run this cycle whatever happens here.
+Read this only when `tick` reports `sync.result` `conflict` or `check-failed`. A sync never stops the build: the rest of the cycle runs whatever happens here.
 
-- Already up to date: go on.
-- Clean merge: run `check` (or `gate` when `milestone.json` has no `check`). If it passes, `git push origin HEAD:milestone/<slug>`. A rejected push means the branch moved: `git fetch origin milestone/<slug>`, `git checkout --detach origin/milestone/<slug>` and redo this step once.
-- Conflict, or a check failure the merge caused: `git merge --abort`. Start one implementer in the background with `briefs/implementer.md`. Its task: create `chore/<slug>-sync-base` from `origin/milestone/<slug>`, merge the base in, resolve it and open a pull request into `milestone/<slug>` whose body starts with `<!-- jmr-pr {"milestone":"<slug>","id":"SYNC"} -->`. It takes one `--parallel` slot. Its pull request goes through review and merge in the step 6 pipeline like any other, merged with `--merge` (step 8).
+- `conflict` where every file's `kind` is `generated` or `append-only`: settle it yourself in the orchestrator. Run `git merge --no-edit origin/<base>`. For generated files (lockfiles, generated types, codemaps), take the base's copy and regenerate. For append-only lists (a decision log, a changelog, numbered ids), keep both sides' entries and renumber the milestone's new ones to follow the base's. Run `check`, commit and `git push origin HEAD:milestone/<slug>`. On a rejected push, fetch, check out `origin/milestone/<slug>` detached and try once more.
+- `conflict` with a `code` file, or `check-failed`: start one implementer in the background with `briefs/implementer.md`. Its task: create `chore/<slug>-sync-base` from `origin/milestone/<slug>`, merge the base in, resolve it and open a pull request into `milestone/<slug>` whose body starts with `<!-- jmr-pr {"milestone":"<slug>","id":"SYNC"} -->`. It takes one builder slot. Its pull request is reviewed and merged in the pipeline like any other; `$CYCLE merge` merges it with a merge commit so the base's history stays.

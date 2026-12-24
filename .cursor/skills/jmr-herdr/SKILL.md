@@ -1,6 +1,6 @@
 ---
 name: jmr-herdr
-description: Use whenever HERDR_ENV=1 (the agent runs inside a Herdr pane) and it is about to delegate work to a subagent, run parallel work, start a dev server, watcher or long test run, run the build/test/lint gate, get a second opinion on a diff or wait on something slow. Inside Herdr, helpers run as real agents in visible panes beside the parent, not as hidden in-process subagents. Applies to every agent kind Herdr can host (Claude Code, pi, Cursor, Codex, OpenCode, Gemini and the rest). Does nothing outside Herdr.
+description: Use whenever HERDR_ENV=1 (the agent runs inside a Herdr pane) and it is about to delegate work to a subagent, run parallel work, start a dev server, watcher or long test run, run the build/test/lint gate, get a second opinion on a diff or wait on something slow. Inside Herdr, helpers run as real agents in visible panes beside the parent, not as hidden in-process subagents. Applies to every agent kind Herdr can host (Claude Code, Antigravity/agy, pi, Cursor, Codex, OpenCode, Gemini and the rest). Does nothing outside Herdr.
 version: 1.0.0
 ---
 
@@ -27,9 +27,9 @@ The loop:
 1. Write a brief to a file. A helper knows nothing you do not tell it. State the goal, what you already ruled out, the files to read, what done looks like and what it must not touch.
 2. Spawn it:
    ```bash
-   node <dir>/scripts/helper.mjs spawn --role review --brief-file /path/brief.md
+   node <dir>/scripts/helper.mjs spawn --role review --brief-file /path/brief.md [--tier scout|worker|planner] [--escalated] [-- --model <id>]
    ```
-   It splits a pane beside yours without taking focus, starts the same agent kind as you, names it `<kind letter>-<repo>-<role>` (for example `c-skills-review`), labels the pane and sends the brief. It appends the reporting protocol for you: the helper writes a Markdown report, then a `.done` marker file.
+   It splits a pane beside yours without taking focus, starts the same agent kind as you, names it `<kind letter>-<repo>-<role>` (for example `c-skills-review`), labels the pane with `<role> [<tier>:<model>] (<name>)` when a tier or model is set and sends the brief. Passing `--tier` automatically resolves the agent's model flag through `jmr-credit-saver` (respecting `~/.config/jmr-credit-saver/models.json`) unless you pass an explicit `--model` or `-m` after `--`. It appends the reporting protocol for you: the helper writes a Markdown report, then a `.done` marker file. Run `helper.mjs usage [--table]` at any point to see helper counts, models, tiers, elapsed minutes and escalations for this session.
 3. Keep working on your own part. Do not sit idle while helpers run.
 4. Collect:
    ```bash
@@ -47,7 +47,7 @@ Limits: at most 4 helper agents at once. The first three stack in a column besid
 
 - **Same kind as you** by default. Claude starts Claude, pi starts pi. The helper inherits your permission flags (for example `--dangerously-skip-permissions`) and never gets more than you have.
 - **A different kind when the user names one** ("get codex to check this"): `--kind codex`. Cross-kind helpers start with their own default permissions.
-- **A second opinion before a risky commit.** When a diff touches auth, payments, migrations, infrastructure or more than about 300 lines, start a reviewer of a different kind if one is installed (`command -v codex`, `command -v pi` and so on). A model from another family catches different mistakes. Ask it to report only problems that break behaviour.
+- **A second opinion before a risky commit.** When a diff touches auth, payments, migrations, infrastructure or more than about 300 lines, start a reviewer of a different kind if one is installed (`command -v codex`, `command -v pi` and so on). A model from another family catches different mistakes. Ask it to report only problems that break behaviour. Give it 20 minutes: when it has not reported by then, close it and commit on your own review. This applies to a person's interactive session only. Unattended runs such as `/jmr-cycle` use the same kind, because other-kind reviewers stalled there for hours.
 - **One writer per file.** Read-only helpers share your checkout. Two helpers that both edit code get separate worktrees: `spawn --worktree feat/<slug>-<part>`. That opens a Herdr worktree workspace on a new branch. Merging those branches back still follows the standing rules: confirm with the user first.
 
 ## Playbooks
@@ -80,7 +80,7 @@ Never install, update, enable, disable or configure a plugin without the user as
 
 ## Other jmr skills inside Herdr
 
-Any jmr skill that delegates uses these panes when it runs inside Herdr. `/agents-execute` runs its exploration helpers here, and starts the `/jmr-cycle` loop in a pane with each cycle as an agent pane (`once --orchestrator`). Each cycle starts its implementers and reviewers as helpers beside it, with a reviewer of a different kind where one is installed. The `jmr-cycle` SKILL.md has the commands.
+Any jmr skill that delegates uses these panes when it runs inside Herdr. `/agents-execute` runs its exploration helpers here and starts the `/jmr-cycle` loop in a pane with each cycle as an agent pane (`once --orchestrator`). Each cycle starts its implementers and reviewers as helpers beside it, all of the cycle's own kind, with time limits. The `jmr-cycle` SKILL.md has the commands.
 
 ## Never
 

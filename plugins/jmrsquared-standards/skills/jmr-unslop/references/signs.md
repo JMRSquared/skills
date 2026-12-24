@@ -1,5 +1,8 @@
 # Signs of slop
 
+Pile-up rule: none of these signs is fatal on its own.
+Three or more stacked on the same screen are what make a design read as AI slop, so count them per screen.
+
 Go through every group and note each sign you find with where it lives. Each line pairs the sign with its fix.
 
 ## Surfaces and color
@@ -12,6 +15,9 @@ Go through every group and note each sign you find with where it lives. Each lin
 - Many near identical tints of the same hue for text, like five lavenders → three text roles from one neutral ramp
 - Every element highlighted, so nothing stands out → one accent used once or twice per screen
 - Glass cards with a white inner highlight and a colored shadow → plain raised surface with a hairline
+- A warm cream or beige background by default when the product's world does not ask for it → a surface tinted from the product's own world, see Template look
+- A colored left border on callouts or cards, like `border-l-4 border-amber-500` → no side stripe, set the callout apart with a surface step or a short label
+- Decorative dithering or halftone grain added because it is in fashion → remove, keep texture only where it comes from the product's world
 
 ## Type
 
@@ -21,6 +27,8 @@ Go through every group and note each sign you find with where it lives. Each lin
 - Numbers in mixed formats, like `$48,210` next to `$124,860.40`, or `07` → one format, tabular figures
 - Negative letter spacing on small text → zero or slightly positive
 - Italic used for emphasis → color or weight instead
+- Instrument Serif as the serif whenever a page wants to look editorial → a typeface chosen for this product, or the sans alone
+- One italic word in the headline for fake editorial flair, like `Ship from the *shell.*` → the whole headline in one style
 
 ## Icons
 
@@ -47,6 +55,8 @@ Go through every group and note each sign you find with where it lives. Each lin
 - Hype words, like supercharge, seamless, unlock, magic, revolutionize → what the thing actually does
 - Trailing periods on labels and buttons → none
 - Fake looking data, like `$123,456` or `[X]` → plausible numbers
+- Lists strung together with interpunct dots, like `macOS · Linux · Windows · MIT licensed` → a plain sentence, like `Runs on macOS, Linux and Windows. MIT licensed.`, or a real list in the layout
+- The words "quiet" and "real" used again and again in UI copy, like `Real results, quietly delivered` → say what it does once and drop the adjectives
 
 ## Components
 
@@ -59,6 +69,8 @@ Go through every group and note each sign you find with where it lives. Each lin
 - Equal cards side by side, each with the same chart or layout → one main chart, compact stats, varied widths
 - Logo as a gradient tile with a sparkle and a gradient wordmark → product name as text plus a simple flat mark
 - Logo mark as a glossy orb, a gradient ball or a glowing dot → a flat glyph in one solid color, or the wordmark alone
+- An arrow (`→`) on every button → plain labels, with an arrow only on a link that leaves the page or moves to the next step
+- Every block wrapped in a card → group with spacing and hairlines, keep cards for things that really are separate objects
 
 ## Landing pages and heroes
 
@@ -71,6 +83,7 @@ Go through every group and note each sign you find with where it lives. Each lin
 - `Trusted by 10,000+ teams`, `Loved by 10,000+`, rows of avatar dots or five stars without a source → ask if it is real, then make it quiet and specific or remove it
 - Parallax and elements floating on scroll → static layout, motion only with a purpose
 - Feature cards with an emoji, a bold title and a vague line each → fewer features, concrete copy, line icons or none
+- Numbered section boxes, like `01`, `02`, `03` above each feature or step → drop the numbers unless the order matters, then use a plain list
 
 ## Visuals
 
@@ -87,6 +100,7 @@ Go through every group and note each sign you find with where it lives. Each lin
 - Bouncy springs and overshoot on simple UI → one ease-out curve
 - Everything flying in on load from different directions → one short fade and rise with a small stagger
 - Parallax, floating loops and elements that move on scroll → static layout
+- Every section sliding up and fading in as it scrolls into view (slide up, fade in, repeat) → sections that are simply there, with motion kept for the one moment that explains something
 - Animating width, height, top or left → transform and opacity
 
 ## Template look

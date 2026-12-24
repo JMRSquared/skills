@@ -12,13 +12,17 @@ import {
   checkSummary,
   configPath,
   crc32,
+  encodePng,
   flattenProfile,
+  formatSliceSummary,
   indexVendorProfiles,
   jobOutcome,
   layoutObjects,
   loadConfig,
+  loadModelParts,
   loadProfile,
   markMulticolour,
+  mergeMeshes,
   meshBounds,
   meshReport,
   parseArgs,
@@ -29,9 +33,12 @@ import {
   patchForOrca,
   printState,
   readHeaderFlags,
+  renderPlatePreview,
+  renderViewPreview,
   setFooterColours,
   stripStartToolchange,
   summarizeGcode,
+  writeBinaryStl,
   zipStore,
 } from './lib.mjs'
 
@@ -170,6 +177,39 @@ describe('G-code', () => {
       { tool: 1, z: 1.4 },
     ])
     assert.deepEqual(summary.bounds, { minX: 100, maxX: 150, minY: 110, maxY: 140 })
+  })
+
+  it('formats the slice stats as grouped tables', () => {
+    const summary = {
+      ...summarizeGcode([...START, '; filament_colour = #000000;#FFFFFF', ...LAYERS].join('\n')),
+      colours: ['#000000', '#FFFFFF'],
+    }
+    const text = formatSliceSummary(summary, [], { name: 'sparkx-i7-0.4', printer: 'SPARKX i7' }, {
+      gcode: '/tmp/tag.gcode',
+      stl: '/tmp/tag.stl',
+      platePng: '/tmp/tag-plate.png',
+      viewPng: '/tmp/tag-view.png',
+    })
+    assert.match(text, /^Files\n/)
+    assert.match(text, /G-code +\/tmp\/tag\.gcode/)
+    assert.match(text, /\nPrint\n/)
+    assert.match(text, /Time +13 min/)
+    assert.match(text, /\nFilament\n/)
+    assert.match(text, /Filament +Colour +Grams/)
+    assert.match(text, /1 +#000000 +1\.94 g/)
+    assert.match(text, /\nColour swaps \(1\)\n/)
+    assert.match(text, /# +Filament +Colour +At Z/)
+    assert.match(text, /1 +2 +#FFFFFF +1\.4 mm/)
+    assert.doesNotMatch(text, /PROBLEM:|TIP:/)
+  })
+
+  it('puts tips and problems in their own sections', () => {
+    const summary = summarizeGcode([...START, ...LAYERS, ...Array.from({ length: 12 }, (_, i) => `T${i % 3}`)].join('\n'))
+    const text = formatSliceSummary(summary, ['off the bed'], { name: 'p', printer: 'P' }, { gcode: 'a.gcode' })
+    assert.match(text, /\nTips\n/)
+    assert.match(text, /Many swaps/)
+    assert.match(text, /\nProblems\n/)
+    assert.match(text, /off the bed/)
   })
 
   it('parses slicer durations', () => {
@@ -369,6 +409,88 @@ describe('3MF', () => {
     assert.equal(end.readUInt32LE(0), 0x06054b50)
     assert.equal(end.readUInt16LE(10), 2)
     assert.ok(zip.includes(Buffer.from('hello')) && zip.includes(Buffer.from('b/c.txt')))
+  })
+
+  it('writes a binary STL that parseStl reads back', () => {
+    const mesh = [triangle, [[0, 0, 0], [1, 0, 0], [0, 1, 0]]]
+    const buf = writeBinaryStl(mesh)
+    assert.equal(buf.readUInt32LE(80), 2)
+    assert.deepEqual(parseStl(buf), mesh)
+  })
+
+  it('merges part triangle lists in order', () => {
+    const a = [triangle]
+    const b = [[[0, 0, 0], [1, 0, 0], [0, 1, 0]]]
+    assert.deepEqual(mergeMeshes([{ triangles: a }, { triangles: b }]), [...a, ...b])
+  })
+
+  it('loads an STL as one filament-1 part', () => {
+    const dir = tempDir()
+    const file = path.join(dir, 'part.stl')
+    fs.writeFileSync(file, writeBinaryStl([triangle]))
+    const parts = loadModelParts(file)
+    assert.equal(parts.length, 1)
+    assert.equal(parts[0].filament, 1)
+    assert.deepEqual(parts[0].triangles, [triangle])
+  })
+
+  it('loads coloured parts from a make-3mf style 3MF with world transforms', () => {
+    const entries = buildOrca3mf({
+      title: 'Tag',
+      objects: [
+        {
+          name: 'tag',
+          position: [10, 20, 0],
+          parts: [
+            { name: 'base', filament: 1, triangles: [triangle] },
+            { name: 'text', filament: 4, triangles: [triangle] },
+          ],
+        },
+      ],
+    })
+    const dir = tempDir()
+    const file = path.join(dir, 'tag.3mf')
+    fs.writeFileSync(file, zipStore(entries))
+    const parts = loadModelParts(file)
+    assert.equal(parts.length, 2)
+    assert.equal(parts[0].filament, 1)
+    assert.equal(parts[1].filament, 4)
+    const shifted = meshBounds([parts[0].triangles])
+    assert.deepEqual(shifted.min, [10, 20, 1])
+    assert.deepEqual(shifted.max, [20, 40, 3])
+  })
+})
+
+describe('previews', () => {
+  const cube = [
+    [[0, 0, 0], [10, 0, 0], [0, 10, 0]],
+    [[10, 0, 0], [10, 10, 0], [0, 10, 0]],
+    [[0, 0, 5], [0, 10, 5], [10, 0, 5]],
+    [[10, 0, 5], [0, 10, 5], [10, 10, 5]],
+  ]
+
+  it('encodes a PNG with the right size and signature', () => {
+    const pixels = Buffer.alloc(4 * 4 * 4, 0)
+    pixels[0] = 255
+    const png = encodePng(pixels, 4, 4)
+    assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10])
+    assert.ok(png.length > 50)
+  })
+
+  it('renders plate and view previews as 800px colour PNGs', () => {
+    const parts = [
+      { filament: 1, triangles: cube },
+      { filament: 2, triangles: cube.map((tri) => tri.map(([x, y, z]) => [x + 20, y, z])) },
+    ]
+    const colours = ['#000000', '#FFFFFF']
+    const bed = { width: 260, depth: 260 }
+    const plate = renderPlatePreview({ parts, bed, colours, width: 800, height: 800 })
+    const view = renderViewPreview({ parts, colours, width: 800, height: 800 })
+    assert.deepEqual([...plate.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10])
+    assert.deepEqual([...view.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10])
+    assert.ok(plate.length > 2000)
+    assert.ok(view.length > 2000)
+    assert.notDeepEqual(plate, view)
   })
 })
 

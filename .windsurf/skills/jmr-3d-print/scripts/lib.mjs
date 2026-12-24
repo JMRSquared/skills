@@ -5,6 +5,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import zlib from 'node:zlib'
 
 export const SKILL_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 export const PROFILES_DIR = path.join(SKILL_DIR, 'profiles')
@@ -178,6 +179,81 @@ export function formatDuration(seconds) {
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }
 
+function padCell(value, width) {
+  return String(value).padEnd(width)
+}
+
+function kvTable(rows, labelWidth) {
+  const width = labelWidth ?? Math.max(...rows.map(([label]) => label.length), 1)
+  return rows.map(([label, value]) => `${padCell(label, width)}  ${value}`).join('\n')
+}
+
+function columnTable(headers, rows) {
+  const widths = headers.map((header, i) => Math.max(header.length, ...rows.map((row) => String(row[i] ?? '').length)))
+  const line = (cells) => cells.map((cell, i) => padCell(cell, widths[i])).join('  ')
+  return [line(headers), ...rows.map((row) => line(row))].join('\n')
+}
+
+export function formatSliceSummary(summary, problems, profile, artifacts) {
+  const colourOf = (tool) => summary.colours[tool] || '—'
+  const swapCount = Math.max(summary.swaps.length - 1, 0)
+  const filamentRows = summary.grams
+    .map((grams, i) => (grams > 0 ? [String(i + 1), colourOf(i), `${grams} g`] : null))
+    .filter(Boolean)
+  const swapRows = summary.swaps.slice(1).map((swap, i) => [
+    String(i + 1),
+    String(swap.tool + 1),
+    colourOf(swap.tool),
+    swap.z === null || swap.z === undefined ? '—' : `${swap.z} mm`,
+  ])
+  const footprint = summary.bounds
+    ? `X ${summary.bounds.minX.toFixed(1)}-${summary.bounds.maxX.toFixed(1)}, Y ${summary.bounds.minY.toFixed(1)}-${summary.bounds.maxY.toFixed(1)} mm`
+    : 'none'
+  const first = summary.swaps[0]
+  const tips = []
+  if (summary.swaps.length > 10 && summary.sequence !== 'by object') {
+    tips.push('Many swaps. If each object is one colour, slice again with --set "print_sequence=by object" so each object prints whole, one colour at a time.')
+  }
+
+  const sections = [
+    [
+      'Files',
+      kvTable([
+        ['G-code', artifacts.gcode],
+        ['STL', artifacts.stl ?? 'none'],
+        ['Plate preview', artifacts.platePng ?? 'none'],
+        ['View preview', artifacts.viewPng ?? 'none'],
+      ]),
+    ],
+    [
+      'Print',
+      kvTable([
+        ['Profile', `${profile.name} (${profile.printer})`],
+        ['Time', summary.seconds === null ? 'unknown' : formatDuration(summary.seconds)],
+        ['Plastic', `${summary.totalGrams} g total`],
+        ['Layers', summary.layers ?? '—'],
+        ['Height', summary.maxZ === null || summary.maxZ === undefined ? '—' : `${summary.maxZ} mm`],
+        ['Nozzle / bed', `${summary.nozzleTemp ?? '—'} °C / ${summary.bedTemp ?? '—'} °C`],
+        ['Sequence', summary.sequence ?? 'by layer'],
+        ['Footprint', footprint],
+        ['First filament', first ? `${first.tool + 1} (${colourOf(first.tool)})` : 'unknown'],
+        ['Colour swaps', String(swapCount)],
+      ]),
+    ],
+  ]
+
+  if (filamentRows.length) {
+    sections.push(['Filament', columnTable(['Filament', 'Colour', 'Grams'], filamentRows)])
+  }
+  if (swapCount) {
+    sections.push([`Colour swaps (${swapCount})`, columnTable(['#', 'Filament', 'Colour', 'At Z'], swapRows)])
+  }
+  if (tips.length) sections.push(['Tips', tips.map((tip) => `- ${tip}`).join('\n')])
+  if (problems.length) sections.push(['Problems', problems.map((problem) => `- ${problem}`).join('\n')])
+
+  return sections.map(([title, body]) => `${title}\n${body}`).join('\n\n')
+}
+
 function headerValue(lines, label) {
   const line = lines.find((entry) => entry.startsWith(`; ${label} =`))
   return line ? line.slice(line.indexOf('=') + 1).trim() : null
@@ -301,6 +377,386 @@ export function parseStl(buffer) {
   const binarySize = buffer.length >= 84 ? 84 + buffer.readUInt32LE(80) * 50 : -1
   if (binarySize === buffer.length || !/^\s*solid\b/.test(head)) return parseBinaryStl(buffer)
   return parseAsciiStl(buffer.toString('latin1'))
+}
+
+export function writeBinaryStl(triangles) {
+  const buf = Buffer.alloc(84 + triangles.length * 50)
+  buf.writeUInt32LE(triangles.length, 80)
+  for (let i = 0; i < triangles.length; i++) {
+    const tri = triangles[i]
+    const at = 84 + i * 50
+    const [a, b, c] = tri
+    const ux = b[0] - a[0]
+    const uy = b[1] - a[1]
+    const uz = b[2] - a[2]
+    const vx = c[0] - a[0]
+    const vy = c[1] - a[1]
+    const vz = c[2] - a[2]
+    let nx = uy * vz - uz * vy
+    let ny = uz * vx - ux * vz
+    let nz = ux * vy - uy * vx
+    const len = Math.hypot(nx, ny, nz) || 1
+    buf.writeFloatLE(nx / len, at)
+    buf.writeFloatLE(ny / len, at + 4)
+    buf.writeFloatLE(nz / len, at + 8)
+    for (let k = 0; k < 9; k++) buf.writeFloatLE(tri[Math.floor(k / 3)][k % 3], at + 12 + k * 4)
+  }
+  return buf
+}
+
+export function mergeMeshes(parts) {
+  return parts.flatMap((part) => part.triangles)
+}
+
+export function zipRead(buffer) {
+  const entries = {}
+  let offset = 0
+  while (offset + 30 <= buffer.length) {
+    const sig = buffer.readUInt32LE(offset)
+    if (sig === 0x02014b50 || sig === 0x06054b50) break
+    if (sig !== 0x04034b50) throw new Error('Not a zip archive.')
+    const method = buffer.readUInt16LE(offset + 8)
+    const compSize = buffer.readUInt32LE(offset + 18)
+    const nameLen = buffer.readUInt16LE(offset + 26)
+    const extraLen = buffer.readUInt16LE(offset + 28)
+    const nameStart = offset + 30
+    const name = buffer.subarray(nameStart, nameStart + nameLen).toString('utf8')
+    const dataStart = nameStart + nameLen + extraLen
+    const compressed = buffer.subarray(dataStart, dataStart + compSize)
+    if (method === 0) entries[name] = Buffer.from(compressed)
+    else if (method === 8) entries[name] = zlib.inflateRawSync(compressed)
+    else throw new Error(`Unsupported zip method ${method} for ${name}.`)
+    offset = dataStart + compSize
+  }
+  return entries
+}
+
+function attrNumber(tag, name) {
+  const match = new RegExp(`(?:\\s|^)${name}="([^"]+)"`).exec(tag)
+  return match ? Number(match[1]) : null
+}
+
+function parseTransform(text) {
+  return text.trim().split(/\s+/).map(Number)
+}
+
+function transformPoint([x, y, z], m) {
+  return [
+    m[0] * x + m[3] * y + m[6] * z + m[9],
+    m[1] * x + m[4] * y + m[7] * z + m[10],
+    m[2] * x + m[5] * y + m[8] * z + m[11],
+  ]
+}
+
+function transformTriangles(triangles, matrix) {
+  return triangles.map((tri) => tri.map((point) => transformPoint(point, matrix)))
+}
+
+function multiplyTransforms(a, b) {
+  const out = Array(12).fill(0)
+  for (let col = 0; col < 3; col++) {
+    for (let row = 0; row < 3; row++) {
+      out[col * 3 + row] = a[row] * b[col * 3] + a[3 + row] * b[col * 3 + 1] + a[6 + row] * b[col * 3 + 2]
+    }
+  }
+  out[9] = a[0] * b[9] + a[3] * b[10] + a[6] * b[11] + a[9]
+  out[10] = a[1] * b[9] + a[4] * b[10] + a[7] * b[11] + a[10]
+  out[11] = a[2] * b[9] + a[5] * b[10] + a[8] * b[11] + a[11]
+  return out
+}
+
+function parseMeshFromObjectBody(body) {
+  const vertexTags = [...body.matchAll(/<vertex\b[^>]*>/g)].map((m) => m[0])
+  const vertices = vertexTags.map((tag) => [attrNumber(tag, 'x'), attrNumber(tag, 'y'), attrNumber(tag, 'z')])
+  const faces = [...body.matchAll(/<triangle\b[^>]*>/g)].map((m) => {
+    const tag = m[0]
+    return [attrNumber(tag, 'v1'), attrNumber(tag, 'v2'), attrNumber(tag, 'v3')]
+  })
+  return faces.map(([a, b, c]) => [vertices[a], vertices[b], vertices[c]])
+}
+
+function parse3mfExtruders(settingsXml) {
+  const extruders = new Map()
+  if (!settingsXml) return extruders
+  for (const part of settingsXml.matchAll(/<part\b([^>]*)>([\s\S]*?)<\/part>/g)) {
+    const id = attrNumber(part[1], 'id')
+    const extruder = [...part[2].matchAll(/<metadata\b[^>]*>/g)]
+      .map((m) => m[0])
+      .find((tag) => /key="extruder"/.test(tag))
+    const value = extruder ? attrNumber(extruder, 'value') : null
+    if (id !== null && value !== null) extruders.set(id, value)
+  }
+  for (const object of settingsXml.matchAll(/<object\b([^>]*)>([\s\S]*?)<\/object>/g)) {
+    const id = attrNumber(object[1], 'id')
+    if (id === null || extruders.has(id)) continue
+    const extruder = [...object[2].matchAll(/<metadata\b[^>]*>/g)]
+      .map((m) => m[0])
+      .find((tag) => /key="extruder"/.test(tag))
+    const value = extruder ? attrNumber(extruder, 'value') : null
+    if (value !== null) extruders.set(id, value)
+  }
+  return extruders
+}
+
+export function parse3mfParts(buffer) {
+  const entries = zipRead(buffer)
+  const modelName = Object.keys(entries).find((name) => name.endsWith('3dmodel.model'))
+  if (!modelName) throw new Error('3MF has no 3dmodel.model.')
+  const modelXml = entries[modelName].toString('utf8')
+  const settingsXml = Object.entries(entries).find(([name]) => name.endsWith('model_settings.config'))?.[1]?.toString('utf8')
+  const extruders = parse3mfExtruders(settingsXml)
+
+  const meshes = new Map()
+  const assemblies = new Map()
+  for (const match of modelXml.matchAll(/<object\b([^>]*)>([\s\S]*?)<\/object>/g)) {
+    const id = attrNumber(match[1], 'id')
+    if (id === null) continue
+    const body = match[2]
+    if (body.includes('<mesh>')) meshes.set(id, parseMeshFromObjectBody(body))
+    if (body.includes('<components>')) {
+      const components = [...body.matchAll(/<component\b[^>]*>/g)].map((m) => {
+        const tag = m[0]
+        const objectid = attrNumber(tag, 'objectid')
+        const transform = /transform="([^"]+)"/.exec(tag)?.[1]
+        return { objectid, transform: parseTransform(transform ?? '1 0 0 0 1 0 0 0 1 0 0 0') }
+      })
+      assemblies.set(id, components)
+    }
+  }
+
+  const items = [...modelXml.matchAll(/<item\b[^>]*>/g)].map((m) => {
+    const tag = m[0]
+    const objectid = attrNumber(tag, 'objectid')
+    const transform = /transform="([^"]+)"/.exec(tag)?.[1]
+    return { objectid, transform: parseTransform(transform ?? '1 0 0 0 1 0 0 0 1 0 0 0') }
+  })
+
+  const parts = []
+  const pushMesh = (meshId, matrix) => {
+    const triangles = meshes.get(meshId)
+    if (!triangles) return
+    parts.push({
+      filament: extruders.get(meshId) ?? 1,
+      triangles: transformTriangles(triangles, matrix),
+    })
+  }
+
+  const expand = (objectid, matrix) => {
+    if (meshes.has(objectid)) {
+      pushMesh(objectid, matrix)
+      return
+    }
+    const components = assemblies.get(objectid)
+    if (!components) return
+    for (const component of components) {
+      expand(component.objectid, multiplyTransforms(matrix, component.transform))
+    }
+  }
+
+  for (const item of items) expand(item.objectid, item.transform)
+  if (parts.length) return parts
+  return [...meshes.values()].map((triangles) => ({ filament: 1, triangles }))
+}
+
+export function loadModelParts(file) {
+  const buffer = fs.readFileSync(file)
+  if (/\.stl$/i.test(file)) return [{ filament: 1, triangles: parseStl(buffer) }]
+  if (/\.3mf$/i.test(file)) return parse3mfParts(buffer)
+  throw new Error(`Unsupported model type: ${file}`)
+}
+
+export function parseHexColour(text) {
+  const hex = String(text).replace(/^#/, '').toUpperCase()
+  if (!/^[0-9A-F]{6}$/.test(hex)) return [180, 180, 180]
+  return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)]
+}
+
+export function encodePng(rgba, width, height) {
+  const raw = Buffer.alloc((width * 4 + 1) * height)
+  for (let y = 0; y < height; y++) {
+    const dest = y * (width * 4 + 1)
+    raw[dest] = 0
+    rgba.copy(raw, dest + 1, y * width * 4, (y + 1) * width * 4)
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr[8] = 8
+  ihdr[9] = 6
+  const chunk = (type, data) => {
+    const typeBuf = Buffer.from(type)
+    const len = Buffer.alloc(4)
+    len.writeUInt32BE(data.length)
+    const crc = Buffer.alloc(4)
+    crc.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])))
+    return Buffer.concat([len, typeBuf, data, crc])
+  }
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', zlib.deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+}
+
+function colourForFilament(filament, colours) {
+  return parseHexColour(colours[filament - 1] ?? colours[0] ?? '#B4B4B4')
+}
+
+function edgeCross(ax, ay, bx, by, px, py) {
+  return (bx - ax) * (py - ay) - (by - ay) * (px - ax)
+}
+
+function fillTriangle(zBuffer, pixels, width, height, pts, rgb, shade = 1) {
+  const [[x0, y0, z0], [x1, y1, z1], [x2, y2, z2]] = pts
+  const minX = Math.max(0, Math.floor(Math.min(x0, x1, x2)))
+  const maxX = Math.min(width - 1, Math.ceil(Math.max(x0, x1, x2)))
+  const minY = Math.max(0, Math.floor(Math.min(y0, y1, y2)))
+  const maxY = Math.min(height - 1, Math.ceil(Math.max(y0, y1, y2)))
+  const area = edgeCross(x0, y0, x1, y1, x2, y2)
+  if (area === 0) return
+  const [r, g, b] = rgb.map((c) => Math.max(0, Math.min(255, Math.round(c * shade))))
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      const w0 = edgeCross(x1, y1, x2, y2, x, y) / area
+      const w1 = edgeCross(x2, y2, x0, y0, x, y) / area
+      const w2 = edgeCross(x0, y0, x1, y1, x, y) / area
+      if (w0 < 0 || w1 < 0 || w2 < 0) continue
+      const z = w0 * z0 + w1 * z1 + w2 * z2
+      const index = y * width + x
+      if (z < zBuffer[index]) continue
+      zBuffer[index] = z
+      const at = index * 4
+      pixels[at] = r
+      pixels[at + 1] = g
+      pixels[at + 2] = b
+      pixels[at + 3] = 255
+    }
+  }
+}
+
+function triangleNormal(tri) {
+  const [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] = tri
+  const nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay)
+  const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az)
+  const nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+  const len = Math.hypot(nx, ny, nz) || 1
+  return [nx / len, ny / len, nz / len]
+}
+
+export function renderPlatePreview({ parts, bed, colours, width = 800, height = 800 }) {
+  const pixels = Buffer.alloc(width * height * 4, 0)
+  for (let i = 0; i < width * height; i++) {
+    pixels[i * 4] = 245
+    pixels[i * 4 + 1] = 245
+    pixels[i * 4 + 2] = 242
+    pixels[i * 4 + 3] = 255
+  }
+  const pad = 40
+  const scale = Math.min((width - pad * 2) / bed.width, (height - pad * 2) / bed.depth)
+  const originX = (width - bed.width * scale) / 2
+  const originY = (height - bed.depth * scale) / 2
+  const zBuffer = new Float64Array(width * height).fill(-Infinity)
+  const project = ([x, y, z]) => [originX + x * scale, originY + (bed.depth - y) * scale, z]
+  for (const part of parts) {
+    const rgb = colourForFilament(part.filament, colours)
+    for (const tri of part.triangles) fillTriangle(zBuffer, pixels, width, height, tri.map(project), rgb)
+  }
+  const bedRgb = [200, 200, 195]
+  const corners = [
+    [0, 0, -1],
+    [bed.width, 0, -1],
+    [bed.width, bed.depth, -1],
+    [0, bed.depth, -1],
+  ].map(project)
+  for (let i = 0; i < 4; i++) {
+    const a = corners[i]
+    const b = corners[(i + 1) % 4]
+    drawLine(pixels, width, height, a[0], a[1], b[0], b[1], bedRgb)
+  }
+  return encodePng(pixels, width, height)
+}
+
+function drawLine(pixels, width, height, x0, y0, x1, y1, rgb) {
+  const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)))
+  for (let i = 0; i <= steps; i++) {
+    const x = Math.round(x0 + ((x1 - x0) * i) / steps)
+    const y = Math.round(y0 + ((y1 - y0) * i) / steps)
+    if (x < 0 || y < 0 || x >= width || y >= height) continue
+    const at = (y * width + x) * 4
+    pixels[at] = rgb[0]
+    pixels[at + 1] = rgb[1]
+    pixels[at + 2] = rgb[2]
+    pixels[at + 3] = 255
+  }
+}
+
+export function renderViewPreview({ parts, colours, width = 800, height = 800 }) {
+  const all = mergeMeshes(parts)
+  const pixels = Buffer.alloc(width * height * 4, 0)
+  for (let i = 0; i < width * height; i++) {
+    pixels[i * 4] = 236
+    pixels[i * 4 + 1] = 240
+    pixels[i * 4 + 2] = 244
+    pixels[i * 4 + 3] = 255
+  }
+  const project = ([x, y, z]) => {
+    const sx = (x - y) * 0.866
+    const sy = (x + y) * 0.5 + z
+    return [sx, -sy, (x + y) * 0.5 - z]
+  }
+  const projectedBounds = { min: [Infinity, Infinity], max: [-Infinity, -Infinity] }
+  for (const point of all.flat()) {
+    const [sx, sy] = project(point)
+    projectedBounds.min[0] = Math.min(projectedBounds.min[0], sx)
+    projectedBounds.min[1] = Math.min(projectedBounds.min[1], sy)
+    projectedBounds.max[0] = Math.max(projectedBounds.max[0], sx)
+    projectedBounds.max[1] = Math.max(projectedBounds.max[1], sy)
+  }
+  const pad = 48
+  const spanX = Math.max(projectedBounds.max[0] - projectedBounds.min[0], 1)
+  const spanY = Math.max(projectedBounds.max[1] - projectedBounds.min[1], 1)
+  const scale = Math.min((width - pad * 2) / spanX, (height - pad * 2) / spanY)
+  const midX = (projectedBounds.min[0] + projectedBounds.max[0]) / 2
+  const midY = (projectedBounds.min[1] + projectedBounds.max[1]) / 2
+  const toPixel = (point) => {
+    const [sx, sy, depth] = project(point)
+    return [width / 2 + (sx - midX) * scale, height / 2 + (sy - midY) * scale, depth]
+  }
+  const light = [0.4, -0.3, 0.85]
+  const lightLen = Math.hypot(...light)
+  const lightN = light.map((n) => n / lightLen)
+  const zBuffer = new Float64Array(width * height).fill(-Infinity)
+  for (const part of parts) {
+    const rgb = colourForFilament(part.filament, colours)
+    for (const tri of part.triangles) {
+      const normal = triangleNormal(tri)
+      const shade = 0.35 + 0.65 * Math.max(0, normal[0] * lightN[0] + normal[1] * lightN[1] + normal[2] * lightN[2])
+      fillTriangle(zBuffer, pixels, width, height, tri.map(toPixel), rgb, shade)
+    }
+  }
+  return encodePng(pixels, width, height)
+}
+
+export function sliceArtifactPaths(outDir, baseName) {
+  return {
+    gcode: path.join(outDir, `${baseName}.gcode`),
+    stl: path.join(outDir, `${baseName}.stl`),
+    platePng: path.join(outDir, `${baseName}-plate.png`),
+    viewPng: path.join(outDir, `${baseName}-view.png`),
+  }
+}
+
+export function writeSliceArtifacts({ modelFile, outDir, baseName, colours, bed }) {
+  const parts = loadModelParts(modelFile)
+  if (!parts.length || !parts.some((part) => part.triangles.length)) {
+    throw new Error(`No mesh data in ${modelFile}.`)
+  }
+  const paths = sliceArtifactPaths(outDir, baseName)
+  fs.writeFileSync(paths.stl, writeBinaryStl(mergeMeshes(parts)))
+  fs.writeFileSync(paths.platePng, renderPlatePreview({ parts, bed, colours }))
+  fs.writeFileSync(paths.viewPng, renderViewPreview({ parts, colours }))
+  return { ...paths, parts }
 }
 
 function parseBinaryStl(buffer) {

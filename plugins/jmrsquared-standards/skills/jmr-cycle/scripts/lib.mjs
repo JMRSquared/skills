@@ -12,9 +12,10 @@ export const LABELS = {
 
 export const milestoneLabel = (slug) => `milestone:${slug}`
 
-// A claim with no new commit returns to the frontier after 30 minutes.
-export const CLAIM_TTL_MS = 30 * 60 * 1000
-export const CLAIM_TTL_LABEL = '30 minutes'
+// A claim with no new commit and no heartbeat returns to the frontier after an
+// hour. Reading, installing and the first test often take longer than 30 minutes.
+export const CLAIM_TTL_MS = 60 * 60 * 1000
+export const CLAIM_TTL_LABEL = '60 minutes'
 const LAND_MODES = ['merge', 'pr']
 const TICKET_ID = /^T\d{2,3}$/
 const SLUG = /^[a-z0-9][a-z0-9-]{1,40}$/
@@ -109,6 +110,7 @@ export const validateTickets = (milestone, tickets, { legacyIds = new Set() } = 
     if (t.type !== undefined && !TICKET_TYPES.includes(t.type) && !isLegacy) {
       errors.push(`${t.id} type must be one of ${TICKET_TYPES.join(', ')}`)
     }
+    if (t.risk !== undefined && typeof t.risk !== 'boolean') errors.push(`${t.id} risk must be true or false`)
     if (t.serial !== undefined && t.serial !== null && !/^[a-z0-9-]+$/.test(t.serial)) {
       errors.push(`${t.id} serial must be lowercase letters, digits and dashes`)
     }
@@ -148,7 +150,41 @@ export const ticketMarkerData = (slug, t) => ({
   type: t.type ?? 'feature',
   scenarios: t.scenarios ?? [],
   ...(t.serial ? { serial: t.serial } : {}),
+  ...(t.risk ? { risk: true } : {}),
 })
+
+const MEDIA_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.mp4', '.mov', '.webm'])
+
+const extensionOf = (file) => {
+  const clean = file.split('?')[0].split('#')[0]
+  const slash = Math.max(clean.lastIndexOf('/'), clean.lastIndexOf('\\'))
+  const base = clean.slice(slash + 1)
+  const dot = base.lastIndexOf('.')
+  if (dot <= 0) return ''
+  return base.slice(dot).toLowerCase()
+}
+
+const mediaTarget = (raw) => {
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  const url = trimmed.startsWith('<') ? trimmed.slice(1).split('>')[0].trim() : (trimmed.match(/^(\S+)/)?.[1] ?? '')
+  if (!url || /^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith('//')) return null
+  if (!MEDIA_EXTENSIONS.has(extensionOf(url))) return null
+  return url
+}
+
+// Local pictures and videos embedded in a ticket body. Publish uploads these.
+// Remote URLs stay as written.
+export const contextMediaRefs = (body) => {
+  const refs = []
+  const pattern = /!\[[^\]]*\]\(([^)\n]+)\)/g
+  for (const match of String(body ?? '').matchAll(pattern)) {
+    const target = mediaTarget(match[1])
+    if (!target || refs.includes(target)) continue
+    refs.push(target)
+  }
+  return refs
+}
 
 export const issueTitle = (slug, t) => `[${slug}] ${t.id} ${t.title}`
 
@@ -218,6 +254,7 @@ export const computeStatus = ({ milestone, issues, prs, titles, results }) => {
         scenarios: data.scenarios ?? [],
         type: data.type ?? 'feature',
         serial: data.serial ?? null,
+        risk: data.risk === true,
         pr: openPr?.number ?? null,
         prUrl: openPr?.url ?? null,
         mergedPr: mergedPr?.number ?? null,
@@ -267,6 +304,7 @@ export const briefStatus = (status) => ({
   frontier: status.frontier,
   busySerials: status.busySerials,
   building: status.tickets.filter((t) => t.state === 'building').map((t) => t.id),
+  risk: status.tickets.filter((t) => t.risk && t.state !== 'done').map((t) => t.id),
   review: status.tickets.filter((t) => t.state === 'review').map((t) => ({ id: t.id, pr: t.pr })),
   owner: status.owner.map((o) => ({ id: o.id, number: o.number })),
   unclosed: status.unclosed,
@@ -304,7 +342,7 @@ export const installDecision = ({ previousKey, currentKey, hasModules }) =>
 
 // The order a cycle acts in, for the orchestrator to follow without rereading
 // every step file. Syncing blocks nothing, each pull request is reviewed when
-// it opens and merged when approved, and the full gate runs once per wave.
+// it opens and merged when approved. The full gate runs after merges.
 export const actionPlan = ({ brief, syncOpen, steps }) => {
   const review = brief.review ?? []
   const actions = []
@@ -374,6 +412,34 @@ export const loopDelay = (result, { continueMs, waitMs, retryMs }) => {
   return retryMs
 }
 
+// Whether the loop should start an agent. Starting one costs a whole session,
+// so the loop asks GitHub first and only starts one when an agent can act.
+// ciPending holds the pull requests whose checks are still running.
+export const loopGate = ({ brief, landing, statusOpen, ciPending = new Set() }) => {
+  if (landing === 'merged') return statusOpen ? 'run' : 'complete'
+  if (brief.phase === 'empty' || brief.phase === 'closeout') return 'run'
+  if (brief.frontier.length > 0 || brief.building.length > 0) return 'run'
+  if (brief.review.some((row) => !ciPending.has(row.pr))) return 'run'
+  if (brief.review.length > 0) return 'idle-ci'
+  return 'idle-owner'
+}
+
+// Why the loop stops before a cycle finishes the milestone, or null to go on.
+export const loopStop = ({ cycle, startedAt, now, maxCycles, maxHours }) => {
+  if (maxCycles > 0 && cycle > maxCycles) return `reached --max-cycles ${maxCycles}`
+  if (maxHours > 0 && now - startedAt >= maxHours * 3600e3) return `reached --max-hours ${maxHours}`
+  return null
+}
+
+// Which model tier a helper runs on (jmr-credit-saver). The top model is kept
+// for risky tickets, retries and fixes that already failed twice.
+export const tierFor = ({ role, risk = false, round = 1, retry = false }) => {
+  if (role === 'build') return risk || retry ? 'planner' : 'worker'
+  if (role === 'fix') return risk || round >= 3 ? 'planner' : 'worker'
+  if (role === 'review') return risk || retry ? 'planner' : 'worker'
+  return 'worker'
+}
+
 const CLAIM_LINE = /^jmr-cycle claim (\S+) (\S+)(?: holder=(\S+))?/
 const commentId = (c) => /issuecomment-(\d+)/.exec(c.url ?? '')?.[1] ?? '0'
 
@@ -396,11 +462,29 @@ const parseClaim = (c) => {
   return { run: m[1], branch: m[2], holder: decodeHolder(m[3]), at: Date.parse(c.createdAt), id: commentId(c) }
 }
 
-const freshClaims = (comments, now) =>
-  comments
+const HEARTBEAT_LINE = /^jmr-cycle heartbeat (\S+)/
+export const heartbeatLine = (runId) => `jmr-cycle heartbeat ${runId}`
+
+// The newest heartbeat per run. An implementer posts one while it works without
+// a commit to push, so its claim stays fresh.
+const heartbeats = (comments) => {
+  const latest = new Map()
+  for (const c of comments) {
+    const m = HEARTBEAT_LINE.exec((c.body ?? '').trim())
+    if (!m) continue
+    const at = Date.parse(c.createdAt)
+    if (!(latest.get(m[1]) >= at)) latest.set(m[1], at)
+  }
+  return latest
+}
+
+const freshClaims = (comments, now) => {
+  const beats = heartbeats(comments)
+  return comments
     .map(parseClaim)
-    .filter((claim) => claim && now - claim.at < CLAIM_TTL_MS)
+    .filter((claim) => claim && now - Math.max(claim.at, beats.get(claim.run) ?? 0) < CLAIM_TTL_MS)
     .sort((a, b) => a.at - b.at || Number(a.id) - Number(b.id))
+}
 
 // A run keeps its holder across a /loop, so a later run with the same holder
 // adopts the claims of one that crashed in place of waiting out the TTL. The
@@ -433,9 +517,12 @@ export const reviewState = ({ comments, headSha, lastCommitAt }) => {
     .map(({ c, m }) => ({ round: Number(m[1]), verdict: m[2], sha: m[3] ?? null, at: Date.parse(c.createdAt) }))
     .sort((a, b) => a.at - b.at)
   const latest = reviews.at(-1) ?? null
+  // An approval carried over after a clean catch-up merge repeats its round
+  // number, so rounds count distinct numbers, not comments.
+  const rounds = reviews.reduce((max, r) => Math.max(max, r.round), 0)
   return {
-    rounds: reviews.length,
-    nextRound: reviews.length + 1,
+    rounds,
+    nextRound: rounds + 1,
     latest: latest?.verdict ?? null,
     approved: latest?.verdict === 'approve' && sameSha(latest.sha, headSha),
     needsFix: latest?.verdict === 'changes' && (!lastCommitAt || Date.parse(lastCommitAt) <= latest.at),
@@ -501,6 +588,8 @@ export const isStaleClaim = ({ comments, lastCommitAt, hasOpenPr, now }) => {
   if (hasOpenPr) return false
   const claim = latestClaim(comments)
   if (claim && now - claim.at < CLAIM_TTL_MS) return false
+  const beat = claim ? heartbeats(comments).get(claim.run) : undefined
+  if (beat && now - beat < CLAIM_TTL_MS) return false
   if (lastCommitAt && now - Date.parse(lastCommitAt) < CLAIM_TTL_MS) return false
   return true
 }

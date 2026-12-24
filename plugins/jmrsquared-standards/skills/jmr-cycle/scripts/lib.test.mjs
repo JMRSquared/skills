@@ -4,6 +4,7 @@ import { describe, it } from 'node:test'
 import {
   briefStatus,
   buildIssueBody,
+  contextMediaRefs,
   cyclePlan,
   loopDelay,
   parseCycleProgress,
@@ -28,6 +29,10 @@ import {
   ticketBranch,
   validateMilestone,
   validateTickets,
+  heartbeatLine,
+  loopGate,
+  loopStop,
+  tierFor,
 } from './lib.mjs'
 
 const HOUR = 3600 * 1000
@@ -153,6 +158,26 @@ describe('markers', () => {
   })
 })
 
+describe('contextMediaRefs', () => {
+  it('keeps local pictures and videos and drops remote or non-media links', () => {
+    const body = [
+      '![card form](docs/milestones/payments/visuals/T01-card.png)',
+      '![same](docs/milestones/payments/visuals/T01-card.png)',
+      '![titled](docs/flow.webp "the refund flow")',
+      '![spaced](<docs/my pic.gif>)',
+      '![remote](https://example.com/a.png)',
+      '![spec](docs/milestones/payments/spec.md)',
+      'A walkthrough: ![clip](docs/walk.mp4)',
+    ].join('\n')
+    assert.deepEqual(contextMediaRefs(body), [
+      'docs/milestones/payments/visuals/T01-card.png',
+      'docs/flow.webp',
+      'docs/my pic.gif',
+      'docs/walk.mp4',
+    ])
+  })
+})
+
 describe('ticketBranch', () => {
   it('names the branch by ticket type so it never nests under milestone/<slug>', () => {
     assert.equal(ticketBranch('payments', { id: 'T03', title: 'Refund API!', type: 'fix' }), 'fix/payments-t03-refund-api')
@@ -272,7 +297,7 @@ describe('decideClaim', () => {
     assert.deepEqual(lost.mine, ['20'])
   })
 
-  it('ignores claims older than 30 minutes', () => {
+  it('ignores claims older than 60 minutes', () => {
     const comments = [claim('old', 1, 5), claim('new', 0.1, 6)]
     assert.equal(decideClaim(comments, 'new', NOW).won, true)
   })
@@ -525,6 +550,7 @@ describe('briefStatus', () => {
       frontier: ['T01'],
       busySerials: [],
       building: ['T02'],
+      risk: [],
       review: [{ id: 'T03', pr: 7 }],
       owner: [],
       unclosed: [],
@@ -610,5 +636,88 @@ describe('install reuse', () => {
     assert.deepEqual(plan.actions.find((action) => action.do === 'merge'), { do: 'merge', prs: [9], when: 'as-each-review-approves' })
     assert.deepEqual(plan.actions.find((action) => action.do === 'sync'), { do: 'sync', blocks: 'nothing', open: true })
     assert.equal(plan.actions.at(-1).do, 'wave-gate')
+  })
+})
+
+describe('heartbeats', () => {
+  const claim = { body: 'jmr-cycle claim r1 b', createdAt: ago(2), url: 'x#issuecomment-1' }
+  const beat = (run, hours) => ({ body: heartbeatLine(run), createdAt: ago(hours), url: 'x#issuecomment-9' })
+
+  it('keeps a claim fresh while its run posts heartbeats', () => {
+    assert.equal(isStaleClaim({ comments: [claim, beat('r1', 0.2)], lastCommitAt: null, hasOpenPr: false, now: NOW }), false)
+    assert.equal(decideClaim([claim, beat('r1', 0.2)], 'r1', NOW).won, true)
+  })
+
+  it('ignores a heartbeat from another run or an old one', () => {
+    assert.equal(isStaleClaim({ comments: [claim, beat('r2', 0.2)], lastCommitAt: null, hasOpenPr: false, now: NOW }), true)
+    assert.equal(isStaleClaim({ comments: [claim, beat('r1', 1.5)], lastCommitAt: null, hasOpenPr: false, now: NOW }), true)
+  })
+})
+
+describe('risk', () => {
+  it('accepts true or false and carries it to the issue and the brief', () => {
+    const t = { id: 'T01', title: 'Charge a card', body: 'b', risk: true }
+    assert.deepEqual(validateTickets(milestone, [t]), [])
+    assert.match(validateTickets(milestone, [{ ...t, risk: 'yes' }]).join(), /risk must be true or false/)
+    const body = buildIssueBody('payments', t)
+    assert.equal(parseMarker('jmr-ticket', body).risk, true)
+    const issue = { number: 1, title: '[payments] T01 Charge a card', body, state: 'OPEN', labels: [], url: 'u' }
+    const status = computeStatus({ milestone, issues: [issue], prs: [], titles: {}, results: null })
+    assert.deepEqual(briefStatus(status).risk, ['T01'])
+  })
+})
+
+describe('tierFor', () => {
+  it('keeps routine work on worker and sends risky, retried and third-round work to planner', () => {
+    assert.equal(tierFor({ role: 'build' }), 'worker')
+    assert.equal(tierFor({ role: 'build', risk: true }), 'planner')
+    assert.equal(tierFor({ role: 'build', retry: true }), 'planner')
+    assert.equal(tierFor({ role: 'fix', round: 1 }), 'worker')
+    assert.equal(tierFor({ role: 'fix', round: 2 }), 'worker')
+    assert.equal(tierFor({ role: 'fix', round: 3 }), 'planner')
+    assert.equal(tierFor({ role: 'review' }), 'worker')
+    assert.equal(tierFor({ role: 'review', risk: true }), 'planner')
+    assert.equal(tierFor({ role: 'spec-check' }), 'worker')
+  })
+})
+
+describe('loopGate', () => {
+  const brief = (over = {}) => ({ phase: 'build', frontier: [], building: [], review: [], owner: [], ...over })
+
+  it('starts an agent only when one can act', () => {
+    assert.equal(loopGate({ brief: brief({ frontier: ['T01'] }), landing: 'none', statusOpen: true }), 'run')
+    assert.equal(loopGate({ brief: brief({ building: ['T01'] }), landing: 'none', statusOpen: true }), 'run')
+    assert.equal(loopGate({ brief: brief({ review: [{ id: 'T01', pr: 5 }] }), landing: 'none', statusOpen: true }), 'run')
+    assert.equal(loopGate({ brief: brief({ phase: 'closeout' }), landing: 'none', statusOpen: true }), 'run')
+    assert.equal(loopGate({ brief: brief({ phase: 'empty' }), landing: 'none', statusOpen: true }), 'run')
+  })
+
+  it('waits without an agent on CI, on the owner and after the milestone finished', () => {
+    const review = brief({ review: [{ id: 'T01', pr: 5 }] })
+    assert.equal(loopGate({ brief: review, landing: 'none', statusOpen: true, ciPending: new Set([5]) }), 'idle-ci')
+    assert.equal(loopGate({ brief: brief({ owner: [{ id: 'T02' }] }), landing: 'none', statusOpen: true }), 'idle-owner')
+    assert.equal(loopGate({ brief: brief(), landing: 'merged', statusOpen: false }), 'complete')
+    assert.equal(loopGate({ brief: brief(), landing: 'merged', statusOpen: true }), 'run')
+  })
+})
+
+describe('loopStop', () => {
+  it('stops at the cycle and hour caps and never with both off', () => {
+    const at = Date.parse('2026-10-10T00:00:00Z')
+    assert.equal(loopStop({ cycle: 41, startedAt: at, now: at, maxCycles: 40, maxHours: 12 }), 'reached --max-cycles 40')
+    assert.equal(loopStop({ cycle: 2, startedAt: at, now: at + 12 * HOUR, maxCycles: 40, maxHours: 12 }), 'reached --max-hours 12')
+    assert.equal(loopStop({ cycle: 2, startedAt: at, now: at + HOUR, maxCycles: 40, maxHours: 12 }), null)
+    assert.equal(loopStop({ cycle: 999, startedAt: at, now: at + 99 * HOUR, maxCycles: 0, maxHours: 0 }), null)
+  })
+})
+
+describe('carried-over approvals', () => {
+  it('counts rounds by number so a carried-over approval is not a new round', () => {
+    const c = (body, hours) => ({ body, createdAt: ago(hours) })
+    const comments = [c('jmr-cycle review round 1: approve aaaaaaa', 0.5), c('jmr-cycle review round 1: approve bbbbbbb', 0.1)]
+    const state = reviewState({ comments, headSha: 'bbbbbbb', lastCommitAt: ago(0.2) })
+    assert.equal(state.rounds, 1)
+    assert.equal(state.nextRound, 2)
+    assert.equal(state.approved, true)
   })
 })

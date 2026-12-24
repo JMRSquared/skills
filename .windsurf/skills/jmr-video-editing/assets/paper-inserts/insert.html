@@ -1,0 +1,171 @@
+<!doctype html>
+<!--
+  Paper insert starter: a highlighter match-cut or a comment match-cut, 1080x1920 at 24 fps.
+  Needs, next to this file: assets/paper.png (from paper.sh print), assets/next.mp4 (the shot it cuts to),
+  assets/vendor/gsap.min.js and assets/fonts/InstrumentSerif-Italic.woff2 (both copied by
+  jmr-generate-video.sh new). Set CONFIG below. If you change CUT or TAIL, change the data-start and
+  data-duration attributes to match. Nothing here loads over the network.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="assets/vendor/gsap.min.js"></script>
+    <style>
+      @font-face {
+        font-family: "Instrument Serif";
+        src: url("assets/fonts/InstrumentSerif-Italic.woff2") format("woff2");
+        font-style: italic;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #f2ede2;
+      }
+      #root,
+      #sheet,
+      #ink,
+      #next {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #root {
+        overflow: hidden;
+      }
+      #sheet img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      #next {
+        object-fit: cover;
+      }
+      /* The highlighter is ink on paper: it darkens what is under it and never covers it. */
+      #swipe {
+        mix-blend-mode: multiply;
+      }
+      #note {
+        position: absolute;
+        font-family: "Instrument Serif", serif;
+        font-style: italic;
+        font-size: 74px;
+        line-height: 1;
+        color: #c8321e;
+        transform: rotate(-4deg);
+      }
+      #note span {
+        display: inline-block;
+        opacity: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="3.4" data-width="1080" data-height="1920" data-fps="24">
+      <div id="sheet" class="clip" data-start="0" data-duration="2.4" data-track-index="0">
+        <img src="assets/paper.png" alt="" />
+        <svg id="ink" viewBox="0 0 1080 1920">
+          <defs>
+            <!-- Wobbles every stroke edge so it reads as a real marker, not a vector line. -->
+            <filter id="rough" filterUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1920">
+              <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" />
+              <feDisplacementMap in="SourceGraphic" scale="9" />
+            </filter>
+          </defs>
+          <path id="swipe" fill="none" stroke-linecap="butt" filter="url(#rough)" />
+          <path id="ring" fill="none" stroke="#c8321e" stroke-width="9" stroke-linecap="round" filter="url(#rough)" />
+          <path id="trail" fill="none" stroke="#c8321e" stroke-width="6" stroke-linecap="round" filter="url(#rough)" />
+        </svg>
+        <div id="note"></div>
+      </div>
+      <video id="next" class="clip" src="assets/next.mp4" muted data-start="2.4" data-duration="1" data-track-index="1"></video>
+      <svg id="carry" viewBox="0 0 1080 1920" style="position: absolute; inset: 0; z-index: 5">
+        <path id="carry-ring" fill="none" stroke="#c8321e" stroke-width="9" stroke-linecap="round" filter="url(#rough)" />
+      </svg>
+    </div>
+
+    <script>
+      // mode: 'highlighter' swipes a marker over the target and pushes in until its colour fills the frame,
+      // then cuts to a shot whose main colour is the same. 'comment' rings the target, trails a hand note
+      // and pushes in so the ring lands where the next shot's subject sits, then carries the ring over it.
+      const CONFIG = {
+        mode: 'highlighter',
+        target: { x: 540, y: 1000 }, // where the match happens, in frame pixels: the next shot's subject sits here
+        span: 620, // highlighter length or ring width, px
+        colour: '#ffd84a', // highlighter ink; pick the next shot's main colour
+        note: 'this one', // comment mode only, two or three words
+      };
+      const CUT = 2.4;
+      const TAIL = 1;
+
+      const { x, y } = CONFIG.target;
+      const half = CONFIG.span / 2;
+      const tl = gsap.timeline({ paused: true });
+      const drawn = (el) => {
+        const length = el.getTotalLength();
+        gsap.set(el, { strokeDasharray: length, strokeDashoffset: length });
+        return el;
+      };
+      const ringPath = (r) => `M ${x + r} ${y - 8} C ${x + r} ${y - r * 0.62}, ${x - r} ${y - r * 0.6}, ${x - r} ${y} S ${x + r * 0.9} ${y + r * 0.66}, ${x + r * 1.06} ${y - r * 0.12}`;
+
+      // The sheet settles as if just dropped on the desk.
+      tl.fromTo('#sheet', { scale: 1.05, rotation: -1.6 }, { scale: 1, rotation: 0, duration: 0.5, ease: 'power3.out' }, 0);
+
+      if (CONFIG.mode === 'highlighter') {
+        const swipe = document.getElementById('swipe');
+        swipe.setAttribute('d', `M ${x - half} ${y + 6} C ${x - half / 3} ${y - 4}, ${x + half / 3} ${y + 8}, ${x + half} ${y - 2}`);
+        swipe.setAttribute('stroke', CONFIG.colour);
+        swipe.setAttribute('stroke-width', 96);
+        swipe.style.opacity = 0.82;
+        drawn(swipe);
+        tl.to(swipe, { strokeDashoffset: 0, duration: 0.45, ease: 'power2.inOut' }, 0.4);
+        // Push into the ink until it covers the whole frame on the cut frame.
+        tl.fromTo('#sheet', { transformOrigin: `${x}px ${y}px` }, { scale: 22, duration: CUT - 1.05, ease: 'power3.in', immediateRender: false }, 1.05);
+      } else {
+        const ring = document.getElementById('ring');
+        ring.setAttribute('d', ringPath(half));
+        drawn(ring);
+        tl.to(ring, { strokeDashoffset: 0, duration: 0.5, ease: 'power2.inOut' }, 0.35);
+
+        const noteX = Math.min(Math.max(x - 160, 60), 700);
+        const noteY = y + half * 0.9 + 140;
+        const trail = document.getElementById('trail');
+        trail.setAttribute('d', `M ${x - half * 0.4} ${y + half * 0.7} Q ${x - half * 0.7} ${noteY - 60}, ${noteX + 40} ${noteY - 20}`);
+        drawn(trail);
+        tl.to(trail, { strokeDashoffset: 0, duration: 0.35, ease: 'power1.inOut' }, 0.8);
+
+        const note = document.getElementById('note');
+        note.style.left = `${noteX + 60}px`;
+        note.style.top = `${noteY - 40}px`;
+        CONFIG.note.split(' ').forEach((word, i) => {
+          const span = document.createElement('span');
+          span.textContent = word + ' ';
+          note.appendChild(span);
+          tl.to(span, { opacity: 1, duration: 0.12 }, 1.05 + i * 0.14);
+        });
+
+        // Push in so the ring grows to its size on the next shot, then the same ring carries over the cut.
+        const grow = 1.9;
+        tl.fromTo('#sheet', { transformOrigin: `${x}px ${y}px` }, { scale: grow, duration: CUT - 1.5, ease: 'power2.in', immediateRender: false }, 1.5);
+        const carry = document.getElementById('carry-ring');
+        carry.setAttribute('d', ringPath(half * grow));
+        gsap.set(carry, { opacity: 0 });
+        drawn(carry);
+        tl.set(carry, { opacity: 1, strokeDashoffset: 0 }, CUT);
+        tl.to(carry, { strokeDashoffset: -carry.getTotalLength(), duration: 0.4, ease: 'power2.in' }, CUT + 0.45);
+      }
+
+      tl.set({}, {}, CUT + TAIL);
+      window.__timelines = window.__timelines || {};
+      window.__timelines['main'] = tl;
+    </script>
+  </body>
+</html>

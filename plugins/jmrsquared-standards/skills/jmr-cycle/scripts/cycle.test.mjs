@@ -150,6 +150,32 @@ describe('cycle CLI', () => {
     assert.equal(readState().issues.length, 4)
   })
 
+  it('uploads a picture the ticket body embeds and skips it the next time', () => {
+    const saved = readFileSync(path.join(dir, 'tickets.json'), 'utf8')
+    const visual = path.join(dir, 'docs/milestones/payments/visuals')
+    mkdirSync(visual, { recursive: true })
+    writeFileSync(path.join(visual, 'T01-card.png'), 'png')
+    const withPicture = JSON.parse(saved).tickets.map((ticket) =>
+      ticket.id === 'T01'
+        ? { ...ticket, body: 'Build the card form.\n\n![card form](docs/milestones/payments/visuals/T01-card.png)\n\n![missing](docs/nope.png)' }
+        : ticket,
+    )
+    writeFileSync(path.join(dir, 'tickets.json'), JSON.stringify({ tickets: withPicture }))
+    const first = cli(['publish', '--milestone', 'payments', '--tickets', 'tickets.json'])
+    assert.equal(first.code, 0)
+    assert.deepEqual(first.out.updated.map((row) => row.id), ['T01'])
+    const notes = readState().comments.filter((entry) => entry.issue === issueById('T01').number && entry.attachments)
+    assert.equal(notes.length, 1)
+    assert.match(notes[0].attachments[0], /T01-card\.png$/)
+    assert.equal(notes[0].attachments.length, 1)
+    const again = cli(['publish', '--milestone', 'payments', '--tickets', 'tickets.json'])
+    assert.equal(again.out.updated.length, 0)
+    assert.equal(again.out.attached.length, 0)
+    const notesAfter = readState().comments.filter((entry) => entry.issue === issueById('T01').number && entry.attachments)
+    assert.equal(notesAfter.length, 1)
+    writeFileSync(path.join(dir, 'tickets.json'), saved)
+  })
+
   it('reports the frontier and finds the scenario test in the repo', () => {
     const r = cli(['status', '--milestone', 'payments', '--json'])
     assert.deepEqual(r.out.frontier, ['T01', 'T03'])
@@ -459,7 +485,7 @@ describe('context budget', () => {
   it('prints a brief status with no ticket bodies or scenario lists', () => {
     const r = cli(['status', '--milestone', 'payments', '--brief'])
     assert.equal(r.code, 0)
-    assert.deepEqual(Object.keys(r.out).sort(), ['building', 'busySerials', 'counts', 'frontier', 'owner', 'phase', 'review', 'scenarios', 'statusIssue', 'total', 'unclosed'])
+    assert.deepEqual(Object.keys(r.out).sort(), ['building', 'busySerials', 'counts', 'frontier', 'owner', 'phase', 'review', 'risk', 'scenarios', 'statusIssue', 'total', 'unclosed'])
     assert.ok(JSON.stringify(r.out).length < 1000)
   })
 
@@ -476,17 +502,17 @@ describe('context budget', () => {
 
   it('names every step file the plan can list', () => {
     const steps = path.join(HERE, '..', 'steps')
-    for (const name of ['1-sync', '2-repair', '4-claim', '5-fix', '6-build', '7-review', '8-merge', '9-closeout', '10-report', 'adding-tickets']) {
+    for (const name of ['1-sync', '2-repair', '4-claim', '5-fix', '6-build', '7-review', '8-merge', '9-closeout', '10-report', 'adding-tickets', 'running']) {
       assert.ok(existsSync(path.join(steps, `${name}.md`)), name)
     }
-    for (const name of ['implementer', 'reviewer', 'standards']) assert.ok(existsSync(path.join(HERE, '..', 'briefs', `${name}.md`)), name)
+    for (const name of ['implementer', 'fixer', 'reviewer', 'standards']) assert.ok(existsSync(path.join(HERE, '..', 'briefs', `${name}.md`)), name)
   })
 
   describe('loop', () => {
     let agentDir
     let agent
     const loop = (extra = []) =>
-      spawnSync('node', [CLI, 'loop', '--milestone', 'payments', '--continue-seconds', '0', '--wait-minutes', '0', '--retry-minutes', '0', ...extra, '--', 'node', agent], {
+      spawnSync('node', [CLI, 'loop', '--milestone', 'payments', '--no-precheck', '--continue-seconds', '0', '--wait-minutes', '0', '--retry-minutes', '0', ...extra, '--', 'node', agent], {
         cwd: dir, env, encoding: 'utf8',
       })
     const lines = (r) => r.stdout.trim().split('\n').map((l) => JSON.parse(l))
@@ -577,5 +603,239 @@ describe('install', () => {
     assert.equal(cli(['install', '--milestone', 'payments', '--to', to, '--from', from], {}, root).out.install, 'ran')
     assert.ok(existsSync(path.join(to, 'node_modules', 'ran')))
     rmSync(root, { recursive: true, force: true })
+  })
+})
+
+describe('tick, merge and the loop pre-check', () => {
+  let root
+  let origin
+  let owner
+  let gstate
+  let genv
+  const ms = { ...milestone, install: undefined, check: ['true'], gate: ['true'] }
+  const g = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim()
+  const run = (args, cwd = owner, extra = {}) => {
+    const r = spawnSync('node', [CLI, ...args], { cwd, env: { ...genv, ...extra }, encoding: 'utf8' })
+    return { code: r.status, out: r.stdout.trim() ? JSON.parse(r.stdout) : null, err: r.stderr }
+  }
+  const gs = () => JSON.parse(readFileSync(gstate, 'utf8'))
+  const setGs = (s) => writeFileSync(gstate, JSON.stringify(s))
+  const ticketIssue = (id) => gs().issues.find((i) => i.body.includes(`"id":"${id}"`))
+
+  before(() => {
+    root = realpathSync(mkdtempSync(path.join(tmpdir(), 'jmr-tick-')))
+    origin = path.join(root, 'origin.git')
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin])
+    const seed = path.join(root, 'seed')
+    execFileSync('git', ['clone', '-q', origin, seed])
+    writeFileSync(path.join(seed, 'README.md'), 'app\n')
+    g(seed, 'add', '.')
+    g(seed, 'commit', '-qm', 'start')
+    g(seed, 'push', '-q', 'origin', 'HEAD:main')
+    g(seed, 'checkout', '-qb', 'milestone/payments')
+    mkdirSync(path.join(seed, 'docs/milestones/payments'), { recursive: true })
+    writeFileSync(path.join(seed, 'docs/milestones/payments/milestone.json'), JSON.stringify(ms))
+    writeFileSync(path.join(seed, 'docs/milestones/payments/tickets.json'), JSON.stringify({ tickets: [...tickets.slice(0, 2), { ...tickets[2], risk: true }] }))
+    g(seed, 'add', '.')
+    g(seed, 'commit', '-qm', 'plan')
+    g(seed, 'push', '-q', 'origin', 'milestone/payments')
+    owner = path.join(root, 'owner')
+    execFileSync('git', ['clone', '-q', origin, owner])
+
+    gstate = path.join(root, 'gh-state.json')
+    const wrapper = path.join(root, 'gh')
+    writeFileSync(wrapper, `#!/bin/sh\nexec node "${path.join(HERE, 'fake-gh.mjs')}" "$@"\n`)
+    chmodSync(wrapper, 0o755)
+    setGs({
+      counter: 0, commentCounter: 0, issues: [], comments: [], prs: [],
+      permissions: { owner: 'admin' },
+      repo: { nameWithOwner: 'o/r', url: 'https://github.com/o/r', viewerPermission: 'WRITE', defaultBranchRef: { name: 'main' } },
+    })
+    genv = {
+      ...process.env, JMR_CYCLE_GH: wrapper, FAKE_GH_STATE: gstate, JMR_CYCLE_SETTLE_MS: '50', JMR_CYCLE_NO_KEEPALIVE: '1',
+      GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', TMPDIR: root,
+    }
+    const r = run(['publish', '--milestone', 'payments', '--tickets', 'docs/milestones/payments/tickets.json'], seed)
+    assert.equal(r.code, 0, r.err)
+  })
+  after(() => rmSync(root, { recursive: true, force: true }))
+
+  let first
+  it('does the fixed part of a cycle in one call and prints the work list', () => {
+    first = run(['tick', '--milestone', 'payments', '--holder', 'h1', '--run', 'r1'])
+    assert.equal(first.code, 0, first.err)
+    assert.equal(first.out.phase, 'build')
+    assert.equal(first.out.sync.result, 'current')
+    assert.deepEqual(first.out.build.map((b) => [b.ticket, b.tier]), [['T01', 'worker'], ['T03', 'planner']])
+    assert.match(first.out.build[0].branch, /^feature\/payments-t01-card-form$/)
+    assert.ok(existsSync(path.join(first.out.orchestrator, 'docs/milestones/payments/milestone.json')))
+    assert.deepEqual(first.out.read.map((f) => path.basename(f)), ['6-build.md', '7-review.md', '8-merge.md', '10-report.md'])
+    assert.ok(ticketIssue('T01').labels.includes('jmr:in-progress'))
+  })
+
+  it('refuses a tick from another holder while the lease is held', () => {
+    const r = run(['tick', '--milestone', 'payments', '--holder', 'h2', '--run', 'x1'])
+    assert.equal(r.code, 3)
+    assert.equal(r.out.result, 'waiting')
+  })
+
+  it('syncs a moved base, prunes the last run and adopts its claims on the next tick', () => {
+    const seed = path.join(root, 'seed')
+    g(seed, 'checkout', '-q', 'main')
+    writeFileSync(path.join(seed, 'base.txt'), 'new on main\n')
+    g(seed, 'add', '.')
+    g(seed, 'commit', '-qm', 'base moved')
+    g(seed, 'push', '-q', 'origin', 'main')
+    const second = run(['tick', '--milestone', 'payments', '--holder', 'h1', '--run', 'r2'])
+    assert.equal(second.code, 0, second.err)
+    assert.equal(second.out.sync.result, 'pushed')
+    assert.ok(second.out.pruned >= 1)
+    assert.ok(!existsSync(first.out.runDir))
+    assert.deepEqual(second.out.build.map((b) => [b.ticket, b.result, b.tier]), [['T01', 'adopted', 'planner'], ['T03', 'adopted', 'planner']])
+    g(owner, 'fetch', '-q', 'origin')
+    assert.equal(g(owner, 'show', 'origin/milestone/payments:base.txt'), 'new on main')
+    first = second
+  })
+
+  it('merges an approved pull request that fell behind: catches up, carries the approval and closes the ticket', () => {
+    const wt = path.join(root, 't01')
+    g(owner, 'worktree', 'add', '-q', '-b', 'feature/payments-t01-card-form', wt, 'origin/milestone/payments')
+    writeFileSync(path.join(wt, 'card.txt'), 'card form\n')
+    g(wt, 'add', '.')
+    g(wt, 'commit', '-qm', 'card form')
+    g(wt, 'push', '-q', 'origin', 'HEAD:feature/payments-t01-card-form')
+    const sha = g(wt, 'rev-parse', 'HEAD')
+    // The milestone moves on after the review, so the branch is behind.
+    const seed = path.join(root, 'seed')
+    g(seed, 'fetch', '-q', 'origin')
+    g(seed, 'checkout', '-q', '-B', 'milestone/payments', 'origin/milestone/payments')
+    writeFileSync(path.join(seed, 'other.txt'), 'another ticket\n')
+    g(seed, 'add', '.')
+    g(seed, 'commit', '-qm', 'another ticket merged')
+    g(seed, 'push', '-q', 'origin', 'milestone/payments')
+    const s = gs()
+    s.prs.push({
+      number: 50, url: 'https://github.com/o/r/pull/50', state: 'OPEN', isCrossRepository: false, author: { login: 'owner' },
+      baseRefName: 'milestone/payments', headRefName: 'feature/payments-t01-card-form', headRefOid: sha, title: 'Card form',
+      body: '<!-- jmr-pr {"milestone":"payments","id":"T01"} -->\nCard form',
+      comments: [{ author: 'owner', body: `jmr-cycle review round 1: approve ${sha}`, createdAt: new Date(Date.now() - 60e3).toISOString() }],
+      commits: [{ committedDate: new Date(Date.now() - 120e3).toISOString() }],
+    })
+    setGs(s)
+
+    const refill = run(['refill', '--milestone', 'payments', '--holder', 'h1', '--run', 'r2', '--dir', first.out.orchestrator])
+    assert.equal(refill.code, 0, refill.err)
+    assert.deepEqual(refill.out.merge.map((m) => m.pr), [50])
+
+    const r = run(['merge', '--milestone', 'payments', '--pr', '50', '--run-dir', first.out.runDir], first.out.orchestrator, { JMR_CYCLE_CHECKS_POLL_MS: '10' })
+    assert.equal(r.code, 0, r.err)
+    assert.equal(r.out.result, 'merged')
+    assert.equal(r.out.caughtUp, true)
+    const pr = gs().prs.find((p) => p.number === 50)
+    assert.equal(pr.state, 'MERGED')
+    assert.equal(pr.mergedWith, 'squash')
+    assert.match(pr.comments.at(-1).body, new RegExp(`^jmr-cycle review round 1: approve ${r.out.head}`))
+    g(owner, 'fetch', '-q', 'origin')
+    assert.equal(g(owner, 'show', 'origin/feature/payments-t01-card-form:other.txt'), 'another ticket')
+    assert.equal(ticketIssue('T01').state, 'CLOSED')
+  })
+
+  it('refuses to merge a pull request that is not approved and reports a conflict at merge', () => {
+    const s = gs()
+    s.prs.push({
+      number: 51, url: 'u', state: 'OPEN', isCrossRepository: false, author: { login: 'owner' }, baseRefName: 'milestone/payments',
+      headRefName: 'milestone/payments', headRefOid: 'abc1234', body: '<!-- jmr-pr {"milestone":"payments","id":"T03"} -->', comments: [], commits: [],
+    })
+    setGs(s)
+    const r = run(['merge', '--milestone', 'payments', '--pr', '51', '--run-dir', first.out.runDir], first.out.orchestrator)
+    assert.equal(r.code, 4)
+    assert.equal(r.out.result, 'not-approved')
+  })
+
+  it('posts a heartbeat that keeps a claim fresh', () => {
+    const r = run(['heartbeat', '--milestone', 'payments', '--ticket', 'T03', '--run', 'r2'])
+    assert.equal(r.code, 0, r.err)
+    assert.ok(gs().comments.some((c) => c.issue === ticketIssue('T03').number && c.body === 'jmr-cycle heartbeat r2'))
+  })
+
+  it('lists milestones to resume and branches whose publish never ran', () => {
+    g(owner, 'push', '-q', 'origin', 'origin/main:refs/heads/milestone/ghost')
+    const r = run(['resume'])
+    assert.equal(r.code, 0, r.err)
+    assert.deepEqual(r.out.resume.map((m) => m.milestone), ['payments'])
+    assert.deepEqual(r.out.unpublished, ['ghost'])
+  })
+
+  it('renews the lease while the run folder exists, then stops', async () => {
+    const runDir = path.join(root, 'keepalive-run')
+    mkdirSync(runDir)
+    const leaseOf = () => JSON.parse(g(owner, 'log', '-1', '--format=%B', g(owner, 'ls-remote', 'origin', 'refs/jmr-leases/payments').split(/\s+/)[0]))
+    g(owner, 'fetch', '-q', 'origin', 'refs/jmr-leases/payments')
+    const before = leaseOf().expiresAt
+    const child = spawn('node', [CLI, 'keepalive', '--milestone', 'payments', '--run', 'r2', '--holder', 'h1', '--run-dir', runDir], {
+      cwd: owner, env: { ...genv, JMR_CYCLE_KEEPALIVE_MS: '200' },
+    })
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    rmSync(runDir, { recursive: true, force: true })
+    const code = await new Promise((resolve) => child.on('close', resolve))
+    assert.equal(code, 0)
+    g(owner, 'fetch', '-q', 'origin', 'refs/jmr-leases/payments')
+    assert.ok(leaseOf().expiresAt > before)
+  })
+
+  describe('loop pre-check', () => {
+    let agentDir
+    before(() => {
+      agentDir = mkdtempSync(path.join(root, 'agent-'))
+      writeFileSync(path.join(agentDir, 'agent.mjs'), `
+import { appendFileSync } from 'node:fs'
+appendFileSync(${JSON.stringify(path.join(agentDir, 'runs.log'))}, 'ran\\n')
+if (process.env.AGENT_SLEEP) await new Promise((r) => setTimeout(r, Number(process.env.AGENT_SLEEP)))
+console.log('CYCLE_RESULT: ' + (process.env.AGENT_RESULT || 'continue'))
+`)
+    })
+    const loop = (extra, env = {}) =>
+      spawnSync('node', [CLI, 'loop', '--milestone', 'payments', '--continue-seconds', '0', '--retry-minutes', '0', '--poll-minutes', '0', ...extra, '--', 'node', path.join(agentDir, 'agent.mjs')], {
+        cwd: owner, env: { ...genv, ...env }, encoding: 'utf8',
+      })
+    const lines = (r) => r.stdout.trim().split('\n').map((l) => JSON.parse(l))
+    const runs = () => (existsSync(path.join(agentDir, 'runs.log')) ? readFileSync(path.join(agentDir, 'runs.log'), 'utf8').trim().split('\n').length : 0)
+
+    it('starts no agent while everything left waits on the owner, and parks after repeated waiting cycles', () => {
+      const s = gs()
+      for (const issue of s.issues) {
+        if (issue.labels.includes('jmr:ticket') && issue.state === 'OPEN') issue.labels = [...issue.labels.filter((l) => l !== 'jmr:in-progress'), 'needs:owner']
+      }
+      for (const pr of s.prs) if (pr.state === 'OPEN') pr.state = 'CLOSED'
+      setGs(s)
+      const r = loop(['--max-cycles', '3', '--max-hours', '0.0005'])
+      assert.equal(r.status, 0, r.stderr)
+      assert.equal(runs(), 0)
+      assert.ok(lines(r).some((l) => l.result === 'idle' && l.gate === 'idle-owner'))
+      assert.equal(lines(r).at(-1).result, 'stopped')
+    })
+
+    it('kills a cycle that runs past --cycle-hours and counts it as a failed cycle', () => {
+      const r = loop(['--no-precheck', '--max-cycles', '1', '--cycle-hours', '0.0002'], { AGENT_SLEEP: '5000' })
+      assert.equal(r.status, 0, r.stderr)
+      const first = lines(r)[0]
+      assert.equal(first.timedOut, true)
+      assert.equal(first.result, null)
+    })
+
+    it('stops without an agent once the milestone landed and its status issue closed', () => {
+      const s = gs()
+      s.prs.push({
+        number: 90, url: 'u', state: 'MERGED', isCrossRepository: false, author: { login: 'owner' }, baseRefName: 'main',
+        headRefName: 'milestone/payments', headRefOid: 'f00', body: '<!-- jmr-land {"milestone":"payments"} -->',
+      })
+      s.issues.find((i) => i.labels.includes('jmr:status')).state = 'CLOSED'
+      setGs(s)
+      const before = runs()
+      const r = loop([])
+      assert.equal(r.status, 0, r.stderr)
+      assert.equal(runs(), before)
+      assert.equal(lines(r).at(-1).result, 'complete')
+    })
   })
 })

@@ -3,32 +3,54 @@
 // it, so it needs nothing beyond node and the herdr CLI (no jq).
 //
 //   node helper.mjs whoami
-//   node helper.mjs spawn --role review --brief-file brief.md [--kind codex] [--worktree feat/x]
-//   node helper.mjs once --role cycle --orchestrator [--kind claude] [-- <agent flags>] <task>
+//   node helper.mjs spawn --role review --brief-file brief.md [--kind codex] [--worktree feat/x] [--tier worker] [--escalated] [-- <agent flags>]
+//   node helper.mjs once --role cycle --orchestrator [--kind claude] [--tier planner] [-- <agent flags>] <task>
 //   node helper.mjs run --label "dev server" -- yarn dev
 //   node helper.mjs wait <name>... [--timeout 1200000]
 //   node helper.mjs read <name> [--lines 80]
 //   node helper.mjs list
+//   node helper.mjs usage [--table]
 //   node helper.mjs close <name>... | --all
 
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   HELPER_TAB_LABEL,
   MAX_HELPERS,
   agentFromAncestors,
   briefWithProtocol,
+  extractModel,
   helperName,
   inheritedFlags,
   isAgentName,
   kickoffPrompt,
   kindFromAgentLabel,
+  mergeAgentFlags,
   onceBrief,
+  paneTitle,
   placement,
   splitOnceArgs,
+  summarizeUsage,
 } from './lib.mjs'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const resolveTierFlags = async (kind, tier) => {
+  if (!tier) return []
+  try {
+    const routePath = path.resolve(HERE, '..', '..', 'jmr-credit-saver', 'scripts', 'route.mjs')
+    if (!fs.existsSync(routePath)) return []
+    const route = await import(routePath)
+    const configPath = route.defaultConfigPath()
+    const { overrides } = route.loadOverrides(configPath)
+    return route.resolveModel({ harness: kind, tier, overrides, configPath }).cliFlags
+  } catch (e) {
+    process.stderr.write(`jmr-herdr: could not resolve tier "${tier}" for ${kind} (${e.message})\n`)
+    return []
+  }
+}
 
 const EXIT = { ok: 0, usage: 2, blocked: 3, timeout: 4, gone: 5 }
 
@@ -94,9 +116,10 @@ const stateDir = (pane) => {
 const ledgerPath = (dir) => path.join(dir, 'ledger.json')
 const loadLedger = (dir) => {
   try {
-    return JSON.parse(fs.readFileSync(ledgerPath(dir), 'utf8'))
+    const parsed = JSON.parse(fs.readFileSync(ledgerPath(dir), 'utf8'))
+    return { helpers: [], history: [], helperTab: null, ...parsed }
   } catch {
-    return { helpers: [], helperTab: null }
+    return { helpers: [], history: [], helperTab: null }
   }
 }
 const saveLedger = (dir, ledger) => {
@@ -242,6 +265,19 @@ const cmdWhoami = () => {
 
 // A pane that was just split may not have reached its shell prompt, and
 // `agent start` refuses a pane that is not at one. Retry for a short while.
+const promptUntilWorking = (name, kickoff) => {
+  let last
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      herdr('agent', 'prompt', name, kickoff, '--wait', '--until', 'working', '--timeout', '15000')
+      return
+    } catch (e) {
+      last = e
+    }
+  }
+  process.stderr.write(`jmr-herdr: prompt was not confirmed working (${last?.message ?? 'unknown'}); waiting on the pane anyway\n`)
+}
+
 const startInShell = async (pane, args, timeoutMs = 20000) => {
   const end = Date.now() + timeoutMs
   for (;;) {
@@ -257,7 +293,12 @@ const startInShell = async (pane, args, timeoutMs = 20000) => {
 // Starts one agent in a new pane and sends it the brief. `orchestrator` keeps
 // the parent's depth, so the agent may start helpers of its own; only `once`
 // passes it, for an agent that runs a whole cycle of other agents.
-const startAgent = async (me, dir, ledger, { kind, role, name: wanted, brief, cwd, worktree, orchestrator = false, agentFlags = [] }) => {
+const startAgent = async (
+  me,
+  dir,
+  ledger,
+  { kind, role, name: wanted, brief, cwd, worktree, orchestrator = false, agentFlags = [], tier = null, escalated = false },
+) => {
   const repo = path.basename(gitRoot(me.cwd) || me.cwd)
   const name = wanted || helperName({ kind, repo, role })
   if (!isAgentName(name)) fail(`"${name}" is not a valid agent name ([a-z][a-z0-9_-]{0,31})`, EXIT.usage)
@@ -276,12 +317,31 @@ const startAgent = async (me, dir, ledger, { kind, role, name: wanted, brief, cw
   else placed = newPane(me, ledger, { cwd: cwd || me.cwd, env })
   const { pane } = placed
 
+  const cleanTier = typeof tier === 'string' && tier.trim() ? tier.trim() : null
+  const tierFlags = cleanTier && !extractModel(agentFlags) ? await resolveTierFlags(kind, cleanTier) : []
+  const extra = mergeAgentFlags(inheritedFlags(me.kind, kind, me.argv), [...tierFlags, ...agentFlags])
+  const model = extractModel(extra)
+
   try {
-    herdr('pane', 'rename', pane, `${role} (${name})`)
+    herdr('pane', 'rename', pane, paneTitle({ role, name, model, tier: cleanTier }))
   } catch {}
 
-  const extra = [...inheritedFlags(me.kind, kind, me.argv), ...agentFlags]
-  const entry = { name, kind, role, type: 'agent', pane, ...placed, reportPath, donePath, briefPath, detected: true, startedAt: new Date().toISOString() }
+  const entry = {
+    name,
+    kind,
+    role,
+    type: 'agent',
+    pane,
+    ...placed,
+    model,
+    tier: cleanTier,
+    escalated: Boolean(escalated),
+    reportPath,
+    donePath,
+    briefPath,
+    detected: true,
+    startedAt: new Date().toISOString(),
+  }
   try {
     await startInShell(pane, ['agent', 'start', name, '--kind', kind, '--pane', pane, '--timeout', '60000', ...(extra.length ? ['--', ...extra] : [])])
   } catch (e) {
@@ -300,7 +360,7 @@ const startAgent = async (me, dir, ledger, { kind, role, name: wanted, brief, cw
   }
 
   const kickoff = kickoffPrompt(briefPath)
-  if (entry.detected) herdr('agent', 'prompt', name, kickoff)
+  if (entry.detected) promptUntilWorking(name, kickoff)
   else {
     herdr('pane', 'send-text', pane, kickoff)
     herdr('pane', 'send-keys', pane, 'enter')
@@ -338,8 +398,27 @@ const cmdSpawn = async ({ flags }) => {
     brief,
     cwd: flags.cwd,
     worktree: flags.worktree,
+    tier: flags.tier,
+    escalated: flags.escalated === true,
+    agentFlags: flags['--'] || [],
   })
-  console.log(JSON.stringify({ name: entry.name, kind, pane: entry.pane, worktree, report: entry.reportPath, detected: entry.detected }, null, 2))
+  console.log(
+    JSON.stringify(
+      {
+        name: entry.name,
+        kind,
+        model: entry.model,
+        tier: entry.tier,
+        escalated: entry.escalated,
+        pane: entry.pane,
+        worktree,
+        report: entry.reportPath,
+        detected: entry.detected,
+      },
+      null,
+      2,
+    ),
+  )
 }
 
 // One task, one visible agent, start to finish: start it in a pane, wait for
@@ -362,6 +441,8 @@ const cmdOnce = async ({ flags, positional }) => {
     brief: onceBrief(task),
     cwd: flags.cwd,
     orchestrator: flags.orchestrator === true,
+    tier: flags.tier,
+    escalated: flags.escalated === true,
     agentFlags,
   })
 
@@ -388,6 +469,7 @@ const cmdOnce = async ({ flags, positional }) => {
   else if (paneInfo(entry.pane)) process.stdout.write(herdr('pane', 'read', entry.pane, '--source', 'recent-unwrapped', '--lines', '40'))
   if (paneInfo(entry.pane)) herdr('pane', 'close', entry.pane)
   const fresh = loadLedger(dir)
+  fresh.history.push({ ...entry, state, finishedAt: new Date().toISOString() })
   fresh.helpers = fresh.helpers.filter((h) => h.name !== entry.name)
   saveLedger(dir, fresh)
   if (state === 'done') return
@@ -420,7 +502,9 @@ const helperState = (h) => {
   if (!info) return fs.existsSync(h.donePath ?? '') ? 'done' : 'gone'
   if (h.type === 'agent' && fs.existsSync(h.donePath)) return 'done'
   if (info.agent_status === 'blocked') return 'blocked'
-  return h.type === 'process' ? 'running' : info.agent_status === 'unknown' ? 'working' : info.agent_status
+  if (h.type === 'process') return 'running'
+  if (info.agent_status === 'unknown' || info.agent_status === 'done') return 'working'
+  return info.agent_status
 }
 
 const cmdWait = async ({ flags, positional }) => {
@@ -451,6 +535,11 @@ const cmdWait = async ({ flags, positional }) => {
     pending.clear()
   }
   for (const n of pending) results[n] = { state: 'timeout', pane: findHelper(ledger, n).pane }
+  // Callers enforce per-role time limits from this, so a slow helper is not waited on forever.
+  for (const [n, r] of Object.entries(results)) {
+    const startedAt = Date.parse(findHelper(ledger, n)?.startedAt ?? '')
+    if (Number.isFinite(startedAt)) r.minutes = Math.round((Date.now() - startedAt) / 60000)
+  }
   console.log(JSON.stringify(results, null, 2))
   const states = Object.values(results).map((r) => r.state)
   if (states.includes('blocked')) process.exit(EXIT.blocked)
@@ -467,8 +556,39 @@ const cmdRead = ({ flags, positional }) => {
 const cmdList = () => {
   const dir = stateDir(parentPane())
   const ledger = loadLedger(dir)
-  const rows = ledger.helpers.map((h) => ({ name: h.name, role: h.role, type: h.type, pane: h.pane, state: helperState(h), report: h.reportPath ?? null }))
+  const rows = ledger.helpers.map((h) => ({
+    name: h.name,
+    role: h.role,
+    type: h.type,
+    kind: h.kind ?? null,
+    tier: h.tier ?? null,
+    model: h.model ?? null,
+    escalated: Boolean(h.escalated),
+    pane: h.pane,
+    state: helperState(h),
+    report: h.reportPath ?? null,
+  }))
   console.log(JSON.stringify(rows, null, 2))
+}
+
+const cmdUsage = ({ flags }) => {
+  const dir = stateDir(parentPane())
+  const ledger = loadLedger(dir)
+  const live = ledger.helpers
+    .filter((h) => h.type === 'agent')
+    .map((h) => ({ ...h, state: helperState(h) }))
+  const summary = summarizeUsage([...ledger.history, ...live])
+  if (flags.table === true) {
+    const lines = [
+      `Helpers: ${summary.totalHelpers} | Escalations: ${summary.escalations}`,
+      ...summary.helpers.map(
+        (h) => `${h.name} | ${h.tier || 'unset'} | ${h.model || 'default'} | ${h.state} | ${h.minutes}m${h.escalated ? ' | escalated' : ''}`,
+      ),
+    ]
+    console.log(lines.join('\n'))
+    return
+  }
+  console.log(JSON.stringify(summary, null, 2))
 }
 
 // Only panes this parent created are ever closed. Reports stay on disk so the
@@ -479,11 +599,15 @@ const cmdClose = ({ flags, positional }) => {
   const targets = flags.all ? [...ledger.helpers] : positional.map((k) => findHelper(ledger, k) ?? fail(`no helper named ${k}`, EXIT.usage))
   const closed = []
   for (const h of targets) {
+    const finalState = helperState(h)
     if (h.inWorktree) {
       closed.push({ name: h.name, pane: h.pane, note: `left worktree workspace ${h.workspace} open; ask the user before removing it` })
     } else if (paneInfo(h.pane)) {
       herdr('pane', 'close', h.pane)
       closed.push({ name: h.name, pane: h.pane })
+    }
+    if (h.type === 'agent') {
+      ledger.history.push({ ...h, state: finalState, finishedAt: new Date().toISOString() })
     }
     ledger.helpers = ledger.helpers.filter((x) => x !== h)
   }
@@ -497,7 +621,7 @@ const cmdClose = ({ flags, positional }) => {
   console.log(JSON.stringify({ closed }, null, 2))
 }
 
-const COMMANDS = { whoami: cmdWhoami, spawn: cmdSpawn, once: cmdOnce, run: cmdRun, wait: cmdWait, read: cmdRead, list: cmdList, close: cmdClose }
+const COMMANDS = { whoami: cmdWhoami, spawn: cmdSpawn, once: cmdOnce, run: cmdRun, wait: cmdWait, read: cmdRead, list: cmdList, usage: cmdUsage, close: cmdClose }
 
 const [command, ...rest] = process.argv.slice(2)
 const handler = COMMANDS[command]

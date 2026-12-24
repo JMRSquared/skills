@@ -2,7 +2,7 @@
 // jmr-cycle: tracker, claims and status for a milestone. Run from the repo root
 // (the orchestrator worktree). `node cycle.mjs help` lists commands.
 
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -13,6 +13,7 @@ import {
   LABELS,
   briefStatus,
   buildIssueBody,
+  contextMediaRefs,
   checksVerdict,
   claimLine,
   computeStatus,
@@ -49,6 +50,10 @@ import {
   LOCKFILE_NAMES,
   installDecision,
   lockKey,
+  heartbeatLine,
+  loopGate,
+  loopStop,
+  tierFor,
 } from './lib.mjs'
 
 const GH = process.env.JMR_CYCLE_GH || 'gh'
@@ -66,7 +71,7 @@ const STEP_FILES = {
 }
 // Lets a rival run's claim comment land before this run reads the thread back.
 const SETTLE_MS = Number(process.env.JMR_CYCLE_SETTLE_MS ?? 4000)
-const EXIT = { ok: 0, error: 1, invalid: 2, lost: 3, unclaimable: 4, notGithub: 5 }
+const EXIT = { ok: 0, error: 1, invalid: 2, lost: 3, unclaimable: 4, notGithub: 5, conflict: 6 }
 const GITHUB_REQUIRED =
   'agents-execute and jmr-cycle need a GitHub repository you can push to: GitHub issues hold the tickets and claims, ' +
   'and pull requests carry every review. Ask the owner to put the project on GitHub and grant write access, ' +
@@ -89,15 +94,33 @@ const HELP = `node cycle.mjs <command> [flags]
   finish    --milestone <slug> --pr <n>          close the status issue after the landing merge
   validate  --milestone <slug> [--tickets f]     check milestone.json and a tickets file
   publish   --milestone <slug> --tickets f [--dry-run]
-                                               create or update ticket issues and the status issue
+                                               create or update ticket issues and the status issue. A local
+                                               picture or video embedded in a ticket body is uploaded as a
+                                               comment (gh 2.99 or newer). A missing file is left as a path
   status    --milestone <slug> [--json | --brief] [--results-dir d] [--write --run <id>]
                                                state, frontier and scenarios; --brief prints only what a cycle acts
                                                on; --write updates the status issue
-  next      --milestone <slug> [--status]       the cycle's state in brief and the step files to read, in order
+  tick      --milestone <slug> --holder <h> [--run id] [--max 6]
+                                               a cycle's fixed part in one call: lease, workspace, orchestrator,
+                                               install, base sync, repair, release-stale, claims; prints the work
+                                               list (build, fix, review, merge) and starts a lease keepalive
+  refill    --milestone <slug> --holder <h> --run <id> --dir <orchestrator> [--max n]
+                                               repair, claim newly unblocked tickets and sort open pull requests
+  merge     --milestone <slug> --pr <n> --run-dir <dir> [--timeout-minutes 60]
+                                               merge one approved pull request: catch up when behind, check, carry
+                                               the approval over, wait for its CI, squash and close; exit 6 conflict
+  heartbeat --milestone <slug> --ticket T03 --run <id>   keep a claim fresh while no commit is ready to push
+  resume                                         open milestones to loop on and milestone branches never published
+  keepalive --milestone <slug> --run <id> --holder <h> --run-dir <dir>
+                                               renew the lease every 30 minutes while the run folder exists
+  next      --milestone <slug> [--status] [--brief]
+                                               the cycle's state in brief and the step files to read, in order
   loop      --milestone <slug> [--prompt p] [--continue-seconds 120] [--wait-minutes 60] [--retry-minutes 5]
-            [--max-cycles n] [--max-failures 3] [-- <agent command>]
+            [--poll-minutes 5] [--max-cycles 40] [--max-hours 12] [--cycle-hours 3] [--max-waiting 3]
+            [--max-failures 3] [--no-precheck] [-- <agent command>]
                                                run one cycle per fresh agent session (default: claude -p) until
-                                               a cycle reports complete; prints one JSON line per cycle
+                                               a cycle reports complete; asks GitHub first and starts no agent when
+                                               nothing can move; prints one JSON line per cycle or idle check
   workspace --milestone <slug> --holder <h> --run <id> [--prune]
                                                create and print this run's folder; --prune removes the folders
                                                and worktrees of this holder's earlier runs (hold the lease first)
@@ -105,7 +128,7 @@ const HELP = `node cycle.mjs <command> [flags]
                                                exit 0 won or adopted (a crashed run with the same holder had it),
                                                3 taken or lost, 4 closed or waiting on the owner
   repair    --milestone <slug>                   close tickets whose pull request merged before close ran
-  release-stale --milestone <slug> --run <id>    release claims with no progress in 30 minutes
+  release-stale --milestone <slug> --run <id>    release claims with no commit or heartbeat in 60 minutes
   install   --milestone <slug> --to <dir> [--from <dir>]
                                                install packages in a worktree: hard-link node_modules from
                                                --from when its lockfiles match, otherwise run milestone.json install
@@ -116,7 +139,7 @@ const HELP = `node cycle.mjs <command> [flags]
 
 Commands that read milestone.json look in docs/milestones/<slug>/ under the current directory, or under --dir.
 Exit codes: 0 ok, 1 a git, gh or deploy command failed, 2 invalid input, 3 claim or lease held by another run,
-4 ticket closed or waiting on the owner, 5 not a GitHub repository you can push to.`
+4 ticket closed, waiting on the owner or not approved, 5 not a GitHub repository you can push to, 6 merge conflict.`
 
 const die = (message, code = EXIT.error) => {
   process.stderr.write(`jmr-cycle: ${message}\n`)
@@ -250,7 +273,7 @@ const trusted = (comments) => comments.filter((c) => canWrite(c.author?.login))
 const listPrs = (milestone, state) =>
   ghJson([
     'pr', 'list', '--base', milestone.branch, '--state', state, '--limit', '200',
-    '--json', 'number,url,state,headRefName,body,title,isCrossRepository,author',
+    '--json', 'number,url,state,headRefName,headRefOid,body,title,isCrossRepository,author',
   ]).filter((pr) => !pr.isCrossRepository && canWrite(pr.author?.login))
 const listOpenPrs = (milestone) => listPrs(milestone, 'open')
 const mergedTicketPrs = (milestone) => ticketPrs(milestone.slug, listPrs(milestone, 'merged')).merged
@@ -370,6 +393,39 @@ const readStatus = (milestone, flags) => {
 const createIssue = (title, body, labels) =>
   issueNumber(gh(['issue', 'create', '--title', title, '--body-file', '-', ...labels.flatMap((l) => ['--label', l])], { input: body }).trim())
 
+const contextFiles = (body) => {
+  const root = path.resolve(process.cwd())
+  const files = []
+  for (const ref of contextMediaRefs(body)) {
+    const absolute = path.resolve(root, ref)
+    const inside = absolute === root || absolute.startsWith(`${root}${path.sep}`)
+    if (!inside || !existsSync(absolute) || files.includes(absolute)) continue
+    files.push(absolute)
+  }
+  return files
+}
+
+const attachContext = (number, body) => {
+  const files = contextFiles(body)
+  if (files.length === 0) return []
+  const view = ghJson(['issue', 'view', String(number), '--json', 'comments'])
+  const postedText = (view.comments ?? []).map((entry) => entry.body ?? '').join('\n')
+  const pending = files.filter((file) => !postedText.includes(`jmr-context ${path.basename(file)}`))
+  if (pending.length === 0) return []
+  const lines = pending.map((file) => `<!-- jmr-context ${path.basename(file)} -->\n![${path.basename(file)}](${file})`)
+  const posted = run(
+    GH,
+    ['issue', 'comment', String(number), '--body-file', '-', ...pending.flatMap((file) => ['--attach', file])],
+    { input: `${lines.join('\n\n')}\n`, allowFail: true },
+  )
+  if (posted.status !== 0) {
+    const detail = (posted.stderr || posted.stdout || '').trim()
+    process.stderr.write(`jmr-cycle: left pictures in the issue body; gh did not attach them (${detail})\n`)
+    return []
+  }
+  return pending
+}
+
 const scanTitles = (root, prefix) => {
   const titles = {}
   const walk = (dir) => {
@@ -404,6 +460,307 @@ const readResults = (dir, prefix) => {
     }
   }
   return mergeResults(maps)
+}
+
+
+// ---- shared by the single commands and by tick, refill and merge ----
+
+const LEASE_MINUTES = 120
+
+// The loop's pre-check, from GitHub alone: the owner's checkout may not hold the
+// milestone files, so the milestone comes from the status issue's marker. Any
+// error starts the agent as before. The signature changes when anything an
+// agent could act on changes.
+const loopGateFor = (slug) => {
+  try {
+    const statusIssue = statusIssueBySlug(slug)
+    const data = parseMarker('jmr-status', statusIssue.body)
+    const landing = landingState(slug).state
+    const milestone = { slug, title: slug, base: data.base, branch: data.branch, land: 'merge' }
+    const issues = listMilestoneIssues(slug)
+    const openPrs = listOpenPrs(milestone)
+    const status = computeStatus({ milestone, issues, prs: [...openPrs, ...listPrs(milestone, 'merged')], titles: {}, results: null })
+    const brief = briefStatus(status)
+    const ciPending = new Set()
+    for (const row of brief.review) {
+      const r = run(GH, ['pr', 'checks', String(row.pr), '--json', 'name,bucket'], { allowFail: true })
+      if (r.stdout.trim() && checksVerdict(JSON.parse(r.stdout)) === 'pending') ciPending.add(row.pr)
+    }
+    const gate = loopGate({ brief, landing, statusOpen: statusIssue.state === 'OPEN', ciPending })
+    const heads = openPrs.map((pr) => `${pr.number}:${pr.headRefOid ?? ''}`).sort()
+    return { gate, signature: JSON.stringify([landing, brief.counts, brief.frontier, brief.building, brief.review, brief.owner, heads]) }
+  } catch {
+    return { gate: 'run', signature: null }
+  }
+}
+
+const takeLease = (slug, runId, holder, minutes = LEASE_MINUTES) => {
+  const ref = leaseRef(slug)
+  const current = readLease(ref)
+  const decision = leaseDecision(current, holder, Date.now())
+  if (decision === 'held') return { code: EXIT.lost, out: { result: 'held', holder: current.holder, run: current.run } }
+  const expiresAt = Date.now() + minutes * 60e3
+  const tree = run('git', ['mktree'], { input: '' }).stdout.trim()
+  const commit = run('git', ['commit-tree', tree, '-m', JSON.stringify({ run: runId, holder, expiresAt })], { env: GIT_IDENTITY }).stdout.trim()
+  // Compare-and-swap on the server: the push fails when another run moved the
+  // ref since it was read. --no-verify skips repo hooks; this ref holds no code.
+  const push = run('git', ['push', '--quiet', '--no-verify', `--force-with-lease=${ref}:${current?.sha ?? ''}`, 'origin', `${commit}:${ref}`], {
+    allowFail: true,
+  })
+  if (push.status !== 0) return { code: EXIT.lost, out: { result: 'lost' } }
+  const result = { free: 'won', expired: 'won', mine: current?.run === runId ? 'renewed' : 'took-over' }[decision]
+  return { code: EXIT.ok, out: { result, expiresAt } }
+}
+
+const makeWorkspace = (slug, holder, runId, prune) => {
+  if (!isSlug(slug)) die(`--milestone must be a milestone slug, got "${slug}"`, EXIT.invalid)
+  if (!RUN_ID.test(runId)) die(`--run must be letters, digits, dots, dashes or underscores, got "${runId}"`, EXIT.invalid)
+  const root = holderRuns(slug, holder)
+  const runDir = path.join(root, runId)
+  mkdirSync(path.join(runDir, 'results'), { recursive: true })
+  const removed = []
+  if (prune) {
+    const realRoot = realpathSync(root)
+    const realRun = realpathSync(runDir)
+    for (const wt of worktreePaths()) {
+      if (!isInside(wt, realRoot) || wt === realRun || isInside(wt, realRun)) continue
+      run('git', ['worktree', 'remove', '--force', wt], { allowFail: true })
+      removed.push(wt)
+    }
+    run('git', ['worktree', 'prune'], { allowFail: true })
+    for (const entry of readdirSync(root)) {
+      if (entry === runId) continue
+      rmSync(path.join(root, entry), { recursive: true, force: true })
+      removed.push(path.join(root, entry))
+    }
+  }
+  return { runDir, removed }
+}
+
+const installInto = (milestone, to, from) => {
+  const currentKey = lockKey(readLockfiles(to))
+  const stamp = path.join(to, INSTALL_STAMP)
+  const ownKey = existsSync(stamp) ? readFileSync(stamp, 'utf8').trim() : ''
+  if (installDecision({ previousKey: ownKey, currentKey, hasModules: existsSync(path.join(to, 'node_modules')) }) === 'skip') {
+    return { install: 'skip', key: currentKey }
+  }
+  const fromKey = from ? lockKey(readLockfiles(from)) : ''
+  const canLink =
+    from && currentKey !== 'none' && installDecision({ previousKey: fromKey, currentKey, hasModules: existsSync(path.join(from, 'node_modules')) }) === 'skip'
+  if (canLink && linkModules(from, to)) {
+    writeFileSync(stamp, currentKey)
+    return { install: 'linked', from, key: currentKey }
+  }
+  if (!milestone.install) return { install: 'none' }
+  // Install output goes to stderr so stdout stays one JSON report.
+  const r = spawnSync(milestone.install, { shell: true, cwd: to, stdio: ['ignore', 2, 2] })
+  if (r.status !== 0) die(`${milestone.install} failed in ${to}`)
+  if (currentKey !== 'none' && existsSync(path.join(to, 'node_modules'))) writeFileSync(stamp, currentKey)
+  return { install: 'ran', key: currentKey }
+}
+
+const claimTicket = (milestone, id, runId, holder, branchFlag = null) => {
+  const issue = findTicket(milestone, id)
+  const n = String(issue.number)
+  const view = viewComments(n, 'state,labels,comments')
+  const labels = view.labels.map((l) => l.name)
+  const previous = latestClaim(view.comments)
+  const data = parseMarker('jmr-ticket', issue.body)
+  const branch =
+    branchFlag ??
+    previous?.branch ??
+    ticketBranch(milestone.slug, { id, title: issue.title.replace(/^\[[^\]]*\]\s*T\d+\s*/, ''), type: data?.type })
+  const base = { ticket: id, issue: issue.number, branch, resumeBranch: previous?.branch ?? null, risk: data?.risk === true }
+  if (view.state === 'CLOSED') return { code: EXIT.unclaimable, out: { ...base, result: 'closed' } }
+  if (labels.includes(LABELS.owner)) return { code: EXIT.unclaimable, out: { ...base, result: 'owner' } }
+  if (labels.includes(LABELS.claim)) {
+    const held = decideClaim(view.comments, runId, Date.now(), holder)
+    if (held.won) return { code: EXIT.ok, out: { ...base, result: 'won' } }
+    if (held.adopted) {
+      // A fresh claim line restarts the stale-claim clock for this run.
+      gh(['issue', 'comment', n, '--body', claimLine(runId, branch, holder)])
+      return { code: EXIT.ok, out: { ...base, result: 'adopted', previousRun: held.winner.run } }
+    }
+    return { code: EXIT.lost, out: { ...base, result: 'taken', holder: held.winner } }
+  }
+  gh(['issue', 'edit', n, '--add-label', LABELS.claim])
+  gh(['issue', 'comment', n, '--body', claimLine(runId, branch, holder)])
+  sleep(SETTLE_MS)
+  const after = viewComments(n)
+  const decision = decideClaim(after.comments, runId, Date.now(), holder)
+  for (const cid of decision.mine) gh(['api', '-X', 'DELETE', `repos/{owner}/{repo}/issues/comments/${cid}`], { allowFail: true })
+  if (decision.won) return { code: EXIT.ok, out: { ...base, result: 'won' } }
+  return { code: EXIT.lost, out: { ...base, result: 'lost', holder: decision.winner } }
+}
+
+const releaseStale = (milestone, runId) => {
+  const prIds = new Set(listOpenPrs(milestone).map((pr) => parseMarker('jmr-pr', pr.body)?.id).filter(Boolean))
+  const released = []
+  for (const [id, issue] of ticketIssues(milestone.slug, listMilestoneIssues(milestone.slug))) {
+    const labels = issue.labels.map((l) => l.name)
+    if (issue.state !== 'OPEN' || !labels.includes(LABELS.claim)) continue
+    const { comments } = viewComments(issue.number)
+    const branch = latestClaim(comments)?.branch
+    let lastCommitAt = null
+    if (branch && run('git', ['fetch', '--quiet', 'origin', branch], { allowFail: true }).status === 0) {
+      lastCommitAt = run('git', ['log', '-1', '--format=%cI', `origin/${branch}`], { allowFail: true }).stdout.trim() || null
+    }
+    if (!isStaleClaim({ comments, lastCommitAt, hasOpenPr: prIds.has(id), now: Date.now() })) continue
+    gh(['issue', 'edit', String(issue.number), '--remove-label', LABELS.claim])
+    gh(['issue', 'comment', String(issue.number), '--body', `jmr-cycle release ${runId}: no progress in ${CLAIM_TTL_LABEL}`])
+    released.push({ id, number: issue.number, branch: branch ?? null })
+  }
+  return released
+}
+
+const repairTickets = (milestone) => {
+  const merged = mergedTicketPrs(milestone)
+  const closed = []
+  for (const [id, issue] of ticketIssues(milestone.slug, listMilestoneIssues(milestone.slug))) {
+    const pr = merged.get(id)
+    if (issue.state !== 'OPEN' || !pr) continue
+    closeTicket(issue, pr.number)
+    closed.push({ id, issue: issue.number, pr: pr.number })
+  }
+  return closed
+}
+
+
+// ---- tick, refill and merge: the fixed parts of a cycle in one call each ----
+
+const git = (cwd, args, opts = {}) => run('git', ['-C', cwd, ...args], opts)
+const shell = (cwd, command, env) => spawnSync('sh', ['-c', command], { cwd, env: env ? { ...process.env, ...env } : process.env, stdio: ['ignore', 2, 2] }).status === 0
+const checkCommands = (milestone) => (milestone.check?.length ? milestone.check : milestone.gate)
+const conflictedFiles = (cwd) => git(cwd, ['diff', '--name-only', '--diff-filter=U'], { allowFail: true }).stdout.trim().split('\n').filter(Boolean)
+const GENERATED = /(^|\/)(yarn\.lock|pnpm-lock\.yaml|package-lock\.json|bun\.lock|Cargo\.lock|go\.sum|poetry\.lock)$|\.generated\.|(^|\/)(codemap|schema)\.json$/
+const APPEND_ONLY = /(^|\/)(decisions|CHANGELOG|changelog)\.md$/
+const conflictKind = (file) => (GENERATED.test(file) ? 'generated' : APPEND_ONLY.test(file) ? 'append-only' : 'code')
+
+const STEP_READS = {
+  build: ['build', 'review', 'merge', 'report'],
+  closeout: ['closeout', 'report'],
+  landed: ['closeout', 'report'],
+  empty: ['report'],
+}
+
+// Merges the base branch into the orchestrator and pushes it when the merge is
+// clean and check passes. A conflict is aborted and reported with each file's
+// kind, so the orchestrator can settle generated and append-only files itself.
+const syncBase = (milestone, orch) => {
+  const merge = git(orch, ['merge', '--no-edit', `origin/${milestone.base}`], { allowFail: true })
+  if (merge.status !== 0) {
+    const files = conflictedFiles(orch).map((file) => ({ file, kind: conflictKind(file) }))
+    git(orch, ['merge', '--abort'], { allowFail: true })
+    return { result: 'conflict', files }
+  }
+  if (/Already up to date/i.test(merge.stdout)) return { result: 'current' }
+  for (const command of checkCommands(milestone)) {
+    if (!shell(orch, command)) {
+      git(orch, ['reset', '--hard', `origin/${milestone.branch}`], { allowFail: true })
+      return { result: 'check-failed', command }
+    }
+  }
+  if (git(orch, ['push', '--quiet', 'origin', `HEAD:${milestone.branch}`], { allowFail: true }).status !== 0) {
+    git(orch, ['fetch', '--quiet', 'origin', milestone.branch], { allowFail: true })
+    git(orch, ['checkout', '--quiet', '--detach', `origin/${milestone.branch}`], { allowFail: true })
+    return { result: 'moved' }
+  }
+  return { result: 'pushed' }
+}
+
+// Claims tickets until max are held this run: crashed claims from this
+// checkout first, then the frontier, one ticket per serial at a time.
+const claimWork = (milestone, brief, ticketRows, runId, holder, max) => {
+  const build = []
+  const skipped = []
+  const serials = new Set(brief.busySerials)
+  const tickets = new Map(ticketRows.map((t) => [t.id, t]))
+  for (const id of [...brief.building, ...brief.frontier]) {
+    if (build.length >= max) break
+    const serial = tickets.get(id)?.serial
+    const adopting = brief.building.includes(id)
+    if (!adopting && serial && serials.has(serial)) continue
+    const { code, out } = claimTicket(milestone, id, runId, holder)
+    if (code !== EXIT.ok) {
+      skipped.push({ ticket: id, result: out.result })
+      continue
+    }
+    if (serial) serials.add(serial)
+    const retry = out.result === 'adopted' || Boolean(out.resumeBranch)
+    build.push({ ticket: id, issue: out.issue, branch: out.branch, resumeBranch: out.resumeBranch, result: out.result, tier: tierFor({ role: 'build', risk: out.risk, retry }) })
+  }
+  return { build, skipped }
+}
+
+// Every open pull request into the milestone branch, sorted into what it needs:
+// a fixer, a reviewer or a merge.
+const sortPrs = (milestone, status, openPrs) => {
+  const risky = new Set(status.tickets.filter((t) => t.risk).map((t) => t.id))
+  const out = { fix: [], review: [], merge: [] }
+  for (const pr of openPrs) {
+    const data = parseMarker('jmr-pr', pr.body)
+    if (data?.milestone !== milestone.slug) continue
+    const view = ghJson(['pr', 'view', String(pr.number), '--json', 'comments,headRefOid,commits'])
+    const lastCommitAt = view.commits.map((c) => c.committedDate).sort().at(-1) ?? null
+    const marks = reviewState({ comments: trusted(view.comments), headSha: view.headRefOid, lastCommitAt })
+    const row = { pr: pr.number, ticket: data.id, branch: pr.headRefName, round: marks.nextRound }
+    const risk = risky.has(data.id)
+    if (marks.approved) out.merge.push(row)
+    else if (marks.needsFix) {
+      if (marks.nextRound >= 4) out.fix.push({ ...row, escalate: true })
+      else out.fix.push({ ...row, tier: tierFor({ role: 'fix', risk, round: marks.nextRound - 1 }) })
+    } else out.review.push({ ...row, tier: tierFor({ role: 'review', risk }) })
+  }
+  return out
+}
+
+const workList = (milestone, flags, extra) => {
+  const { status, openPrs } = readStatus(milestone, { dir: flags.dir })
+  const brief = briefStatus(status)
+  const repaired = repairTickets(milestone)
+  const claimed = brief.phase === 'build' ? claimWork(milestone, brief, status.tickets, flags.run, flags.holder, Number(flags.max ?? 6)) : { build: [], skipped: [] }
+  const prs = brief.phase === 'build' ? sortPrs(milestone, status, openPrs) : { fix: [], review: [], merge: [] }
+  const phase = extra.landing === 'merged' ? 'landed' : brief.phase
+  const needsSync = ['conflict', 'check-failed'].includes(extra.sync?.result)
+  const hasFixes = prs.fix.length > 0
+  const steps = STEP_READS[phase] ?? ['report']
+  const read = [...(needsSync ? ['sync'] : []), ...(hasFixes && phase === 'build' ? ['fix'] : []), ...steps].map((step) => path.join(SKILL_DIR, STEP_FILES[step]))
+  return {
+    result: 'ok',
+    phase,
+    ...extra,
+    repaired,
+    build: claimed.build,
+    notClaimed: claimed.skipped,
+    ...prs,
+    counts: brief.counts,
+    total: brief.total,
+    owner: brief.owner,
+    statusIssue: brief.statusIssue ?? null,
+    read,
+  }
+}
+
+const startKeepalive = (slug, runId, holder, runDir) => {
+  if (process.env.JMR_CYCLE_NO_KEEPALIVE) return null
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'keepalive', '--milestone', slug, '--run', runId, '--holder', holder, '--run-dir', runDir], {
+    cwd: process.cwd(), detached: true, stdio: 'ignore', env: process.env,
+  })
+  child.unref()
+  return child.pid
+}
+
+const mergeLock = (runDir) => {
+  const lock = path.join(runDir, 'merge.lock')
+  for (let i = 0; i < 7200; i++) {
+    try {
+      mkdirSync(lock)
+      return () => rmSync(lock, { recursive: true, force: true })
+    } catch {
+      sleep(500)
+    }
+  }
+  die(`another merge held ${lock} for an hour; remove it when no merge is running`)
 }
 
 const commands = {
@@ -448,18 +805,31 @@ const commands = {
     if (!dry) ensureLabels(milestone.slug)
     const issues = dry ? [] : listMilestoneIssues(milestone.slug)
     const existing = ticketIssues(milestone.slug, issues)
-    const report = { created: [], updated: [], unchanged: [], orphans: [], statusIssue: null }
+    const report = { created: [], updated: [], unchanged: [], orphans: [], attached: [], statusIssue: null }
+    const remember = (id, number, body) => {
+      if (dry) return
+      const files = attachContext(number, body)
+      if (files.length === 0) return
+      report.attached.push({ id, number, files })
+    }
     for (const t of tickets) {
       const title = issueTitle(milestone.slug, t)
       const body = buildIssueBody(milestone.slug, t)
       const issue = existing.get(t.id)
       if (!issue) {
-        report.created.push(dry ? { id: t.id } : { id: t.id, number: createIssue(title, body, [milestoneLabel(milestone.slug), LABELS.ticket]) })
+        if (dry) report.created.push({ id: t.id })
+        else {
+          const number = createIssue(title, body, [milestoneLabel(milestone.slug), LABELS.ticket])
+          report.created.push({ id: t.id, number })
+          remember(t.id, number, body)
+        }
       } else if (issue.state === 'OPEN' && (issue.body.trim() !== body.trim() || issue.title !== title)) {
-        gh(['issue', 'edit', String(issue.number), '--title', title, '--body-file', '-'], { input: body })
+        if (!dry) gh(['issue', 'edit', String(issue.number), '--title', title, '--body-file', '-'], { input: body })
         report.updated.push({ id: t.id, number: issue.number })
+        remember(t.id, issue.number, body)
       } else {
         report.unchanged.push({ id: t.id, number: issue.number })
+        remember(t.id, issue.number, body)
       }
     }
     const wanted = new Set(tickets.map((t) => t.id))
@@ -499,6 +869,7 @@ const commands = {
     })
     const read = plan.steps.map((step) => path.join(SKILL_DIR, STEP_FILES[step]))
     const publish = plan.publish ? { publish: `$CYCLE publish --milestone ${milestone.slug} --tickets docs/milestones/${milestone.slug}/tickets.json, then run next again` } : {}
+    if (flags.brief) return print({ phase: plan.phase, actions: plan.actions, ...publish })
     print({ phase: plan.phase, read, actions: plan.actions, ...publish, state: brief })
   },
 
@@ -512,21 +883,57 @@ const commands = {
       waitMs: Number(flags['wait-minutes'] ?? 60) * 60e3,
       retryMs: Number(flags['retry-minutes'] ?? 5) * 60e3,
     }
-    const maxCycles = Number(flags['max-cycles'] ?? 0)
+    const pollMs = Number(flags['poll-minutes'] ?? 5) * 60e3
+    const maxCycles = Number(flags['max-cycles'] ?? 40)
+    const maxHours = Number(flags['max-hours'] ?? 12)
     const maxFailures = Number(flags['max-failures'] ?? 3)
+    const maxWaiting = Number(flags['max-waiting'] ?? 3)
+    const cycleMs = Number(flags['cycle-hours'] ?? 3) * 3600e3
+    const precheck = flags['no-precheck'] !== true
+    const startedAt = Date.now()
     let failures = 0
-    for (let cycle = 1; maxCycles === 0 || cycle <= maxCycles; cycle++) {
+    let waiting = 0
+    let parked = null
+    let cycle = 1
+    for (;;) {
+      const stop = loopStop({ cycle, startedAt, now: Date.now(), maxCycles, maxHours })
+      if (stop) {
+        process.stderr.write(`jmr-cycle: ${stop}; the milestone is not finished. Read the status issue and start the loop again when it should go on.\n`)
+        return print(JSON.stringify({ result: 'stopped', reason: stop, at: new Date().toISOString() }))
+      }
+      // Asking GitHub costs nothing; starting an agent costs a whole session.
+      const { gate, signature } = precheck ? loopGateFor(flags.milestone) : { gate: 'run', signature: null }
+      if (gate === 'complete') return print(JSON.stringify({ cycle, result: 'complete', gate, at: new Date().toISOString() }))
+      // After a few waiting cycles in a row, no agent starts until the state changes.
+      const stillParked = parked !== null && signature === parked
+      if (gate !== 'run' || stillParked) {
+        print(JSON.stringify({ result: 'idle', gate: stillParked ? 'parked' : gate, at: new Date().toISOString() }))
+        sleep(gate === 'idle-ci' ? delays.continueMs : pollMs)
+        continue
+      }
+      parked = null
       // A fresh process per cycle is a fresh context: nothing from earlier
       // cycles is carried, and GitHub holds everything the next one needs.
-      const r = spawnSync(agent, [...agentArgs, prompt], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 * 1024 * 1024 })
-      if (r.error) die(`${agent} could not start: ${r.error.message}. Pass the agent command after --.`)
-      const result = parseCycleResult(r.stdout)
+      const r = spawnSync(agent, [...agentArgs, prompt], {
+        encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 * 1024 * 1024, timeout: cycleMs, killSignal: 'SIGTERM',
+      })
+      const timedOut = r.error?.code === 'ETIMEDOUT'
+      if (r.error && !timedOut) die(`${agent} could not start: ${r.error.message}. Pass the agent command after --.`)
+      const result = timedOut ? null : parseCycleResult(r.stdout)
       const progress = parseCycleProgress(r.stdout)
-      const report = r.stdout.trim().split('\n').slice(-6)
-      print(JSON.stringify({ cycle, result, progress, exitCode: r.status, at: new Date().toISOString(), report }))
+      const report = String(r.stdout ?? '').trim().split('\n').slice(-6)
+      print(JSON.stringify({ cycle, result, progress, exitCode: r.status, ...(timedOut ? { timedOut: true } : {}), at: new Date().toISOString(), report }))
       if (result === 'complete') return
       failures = result ? 0 : failures + 1
+      waiting = result === 'waiting' ? waiting + 1 : 0
       if (failures >= maxFailures) die(`${failures} cycles in a row ended without a CYCLE_RESULT line; read their report above and run /jmr-cycle ${flags.milestone} by hand.`)
+      cycle += 1
+      if (waiting >= maxWaiting && precheck) {
+        parked = loopGateFor(flags.milestone).signature
+        waiting = 0
+        print(JSON.stringify({ result: 'parked', reason: `${maxWaiting} waiting cycles in a row; no agent starts until the milestone changes`, at: new Date().toISOString() }))
+        continue
+      }
       sleep(loopDelay(result, delays))
     }
   },
@@ -534,90 +941,23 @@ const commands = {
   claim: (flags) => {
     need(flags, 'ticket', 'run')
     const milestone = loadMilestone(flags)
-    const issue = findTicket(milestone, flags.ticket)
-    const n = String(issue.number)
-    const view = viewComments(n, 'state,labels,comments')
-    const labels = view.labels.map((l) => l.name)
-    const previous = latestClaim(view.comments)
-    const branch =
-      flags.branch && flags.branch !== true
-        ? flags.branch
-        : previous?.branch ??
-          ticketBranch(milestone.slug, {
-            id: flags.ticket,
-            title: issue.title.replace(/^\[[^\]]*\]\s*T\d+\s*/, ''),
-            type: parseMarker('jmr-ticket', issue.body)?.type,
-          })
     const holder = flags.holder && flags.holder !== true ? flags.holder : null
-    const base = { ticket: flags.ticket, issue: issue.number, branch, resumeBranch: previous?.branch ?? null }
-    if (view.state === 'CLOSED') return print({ ...base, result: 'closed' }), process.exit(EXIT.unclaimable)
-    if (labels.includes(LABELS.owner)) return print({ ...base, result: 'owner' }), process.exit(EXIT.unclaimable)
-    if (labels.includes(LABELS.claim)) {
-      const held = decideClaim(view.comments, flags.run, Date.now(), holder)
-      if (held.won) return print({ ...base, result: 'won' })
-      if (held.adopted) {
-        // A fresh claim line restarts the stale-claim clock for this run.
-        gh(['issue', 'comment', n, '--body', claimLine(flags.run, branch, holder)])
-        return print({ ...base, result: 'adopted', previousRun: held.winner.run })
-      }
-      return print({ ...base, result: 'taken', holder: held.winner }), process.exit(EXIT.lost)
-    }
-    gh(['issue', 'edit', n, '--add-label', LABELS.claim])
-    gh(['issue', 'comment', n, '--body', claimLine(flags.run, branch, holder)])
-    sleep(SETTLE_MS)
-    const after = viewComments(n)
-    const decision = decideClaim(after.comments, flags.run, Date.now(), holder)
-    for (const id of decision.mine) gh(['api', '-X', 'DELETE', `repos/{owner}/{repo}/issues/comments/${id}`], { allowFail: true })
-    if (decision.won) return print({ ...base, result: 'won' })
-    print({ ...base, result: 'lost', holder: decision.winner })
-    process.exit(EXIT.lost)
+    const branch = flags.branch && flags.branch !== true ? flags.branch : null
+    const { code, out } = claimTicket(milestone, flags.ticket, flags.run, holder, branch)
+    print(out)
+    if (code) process.exit(code)
   },
 
   install: (flags) => {
     need(flags, 'to')
     const to = path.resolve(flags.to)
     const milestone = loadMilestone({ ...flags, dir: flags.dir ?? to })
-    const currentKey = lockKey(readLockfiles(to))
-    const stamp = path.join(to, INSTALL_STAMP)
-    const ownKey = existsSync(stamp) ? readFileSync(stamp, 'utf8').trim() : ''
-    if (installDecision({ previousKey: ownKey, currentKey, hasModules: existsSync(path.join(to, 'node_modules')) }) === 'skip') {
-      return print({ install: 'skip', key: currentKey })
-    }
-    const from = flags.from && flags.from !== true ? path.resolve(flags.from) : null
-    const fromKey = from ? lockKey(readLockfiles(from)) : ''
-    const canLink =
-      from && currentKey !== 'none' && installDecision({ previousKey: fromKey, currentKey, hasModules: existsSync(path.join(from, 'node_modules')) }) === 'skip'
-    if (canLink && linkModules(from, to)) {
-      writeFileSync(stamp, currentKey)
-      return print({ install: 'linked', from, key: currentKey })
-    }
-    if (!milestone.install) return print({ install: 'none' })
-    const r = spawnSync(milestone.install, { shell: true, cwd: to, stdio: ['ignore', 'inherit', 'inherit'] })
-    if (r.status !== 0) die(`${milestone.install} failed in ${to}`)
-    if (currentKey !== 'none' && existsSync(path.join(to, 'node_modules'))) writeFileSync(stamp, currentKey)
-    print({ install: 'ran', key: currentKey })
+    print(installInto(milestone, to, flags.from && flags.from !== true ? path.resolve(flags.from) : null))
   },
 
   'release-stale': (flags) => {
     need(flags, 'run')
-    const milestone = loadMilestone(flags)
-    const prIds = new Set(listOpenPrs(milestone).map((pr) => parseMarker('jmr-pr', pr.body)?.id).filter(Boolean))
-    const released = []
-    for (const [id, issue] of ticketIssues(milestone.slug, listMilestoneIssues(milestone.slug))) {
-      const labels = issue.labels.map((l) => l.name)
-      if (issue.state !== 'OPEN' || !labels.includes(LABELS.claim)) continue
-      const { comments } = viewComments(issue.number)
-      const branch = latestClaim(comments)?.branch
-      let lastCommitAt = null
-      if (branch && run('git', ['fetch', 'origin', branch], { allowFail: true }).status === 0) {
-        lastCommitAt = run('git', ['log', '-1', '--format=%cI', `origin/${branch}`], { allowFail: true }).stdout.trim() || null
-      }
-      if (!isStaleClaim({ comments, lastCommitAt, hasOpenPr: prIds.has(id), now: Date.now() })) continue
-      gh(['issue', 'edit', String(issue.number), '--remove-label', LABELS.claim])
-      gh(['issue', 'comment', String(issue.number), '--body', `jmr-cycle release ${flags.run}: no progress in ${CLAIM_TTL_LABEL}`])
-      released.push({ id, number: issue.number, branch: branch ?? null })
-    }
-    print({ released })
+    print({ released: releaseStale(loadMilestone(flags), flags.run) })
   },
 
   close: (flags) => {
@@ -628,43 +968,11 @@ const commands = {
     print({ ticket: flags.ticket, issue: issue.number, closed: true })
   },
 
-  repair: (flags) => {
-    const milestone = loadMilestone(flags)
-    const merged = mergedTicketPrs(milestone)
-    const closed = []
-    for (const [id, issue] of ticketIssues(milestone.slug, listMilestoneIssues(milestone.slug))) {
-      const pr = merged.get(id)
-      if (issue.state !== 'OPEN' || !pr) continue
-      closeTicket(issue, pr.number)
-      closed.push({ id, issue: issue.number, pr: pr.number })
-    }
-    print({ closed })
-  },
+  repair: (flags) => print({ closed: repairTickets(loadMilestone(flags)) }),
 
   workspace: (flags) => {
     need(flags, 'milestone', 'holder', 'run')
-    if (!isSlug(flags.milestone)) die(`--milestone must be a milestone slug, got "${flags.milestone}"`, EXIT.invalid)
-    if (!RUN_ID.test(flags.run)) die(`--run must be letters, digits, dots, dashes or underscores, got "${flags.run}"`, EXIT.invalid)
-    const root = holderRuns(flags.milestone, flags.holder)
-    const runDir = path.join(root, flags.run)
-    mkdirSync(path.join(runDir, 'results'), { recursive: true })
-    const removed = []
-    if (flags.prune) {
-      const realRoot = realpathSync(root)
-      const realRun = realpathSync(runDir)
-      for (const wt of worktreePaths()) {
-        if (!isInside(wt, realRoot) || wt === realRun || isInside(wt, realRun)) continue
-        run('git', ['worktree', 'remove', '--force', wt], { allowFail: true })
-        removed.push(wt)
-      }
-      run('git', ['worktree', 'prune'], { allowFail: true })
-      for (const entry of readdirSync(root)) {
-        if (entry === flags.run) continue
-        rmSync(path.join(root, entry), { recursive: true, force: true })
-        removed.push(path.join(root, entry))
-      }
-    }
-    print({ runDir, removed })
+    print(makeWorkspace(flags.milestone, flags.holder, flags.run, flags.prune === true))
   },
 
   deploy: (flags) => {
@@ -696,22 +1004,9 @@ const commands = {
 
   lease: (flags) => {
     need(flags, 'milestone', 'run', 'holder')
-    const ref = leaseRef(flags.milestone)
-    const current = readLease(ref)
-    const decision = leaseDecision(current, flags.holder, Date.now())
-    if (decision === 'held') return print({ result: 'held', holder: current.holder, run: current.run }), process.exit(EXIT.lost)
-    const expiresAt = Date.now() + Number(flags.minutes ?? 120) * 60e3
-    const tree = run('git', ['mktree'], { input: '' }).stdout.trim()
-    const commit = run('git', ['commit-tree', tree, '-m', JSON.stringify({ run: flags.run, holder: flags.holder, expiresAt })], {
-      env: GIT_IDENTITY,
-    }).stdout.trim()
-    // Compare-and-swap on the server: the push fails when another run moved the
-    // ref since it was read. --no-verify skips repo hooks; this ref holds no code.
-    const push = run('git', ['push', '--quiet', '--no-verify', `--force-with-lease=${ref}:${current?.sha ?? ''}`, 'origin', `${commit}:${ref}`], {
-      allowFail: true,
-    })
-    if (push.status !== 0) return print({ result: 'lost' }), process.exit(EXIT.lost)
-    print({ result: { free: 'won', expired: 'won', mine: current?.run === flags.run ? 'renewed' : 'took-over' }[decision], expiresAt })
+    const { code, out } = takeLease(flags.milestone, flags.run, flags.holder, Number(flags.minutes ?? LEASE_MINUTES))
+    print(out)
+    if (code) process.exit(code)
   },
 
   unlease: (flags) => {
@@ -751,6 +1046,141 @@ const commands = {
         return print({ verdict, failing: rows.filter((c) => ['fail', 'cancel'].includes(c.bucket)).map((c) => c.name) })
       }
       sleep(30e3)
+    }
+  },
+
+  tick: (flags) => {
+    need(flags, 'milestone', 'holder')
+    const slug = flags.milestone
+    const runId = flags.run && flags.run !== true ? flags.run : `${new Date().toISOString().replace(/[-:.]/g, '').slice(0, 15)}Z-${createHash('sha256').update(String(Math.random())).digest('hex').slice(0, 8)}`
+    const lease = takeLease(slug, runId, flags.holder)
+    if (lease.code) return print({ result: 'waiting', reason: 'lease', holder: lease.out.holder ?? null }), process.exit(EXIT.lost)
+    const { runDir, removed } = makeWorkspace(slug, flags.holder, runId, true)
+    const orch = path.join(runDir, 'orchestrator')
+    const landing = landingState(slug)
+    run('git', ['fetch', '--quiet', 'origin', landing.base], { allowFail: true })
+    const hasBranch = run('git', ['fetch', '--quiet', 'origin', landing.branch], { allowFail: true }).status === 0
+    const from = landing.state === 'merged' || !hasBranch ? `origin/${landing.base}` : `origin/${landing.branch}`
+    run('git', ['worktree', 'add', '--quiet', '--detach', orch, from])
+    const milestone = loadMilestone({ milestone: slug, dir: orch })
+    const installed = installInto(milestone, orch, null)
+    const keepalive = startKeepalive(slug, runId, flags.holder, runDir)
+    const sync = landing.state === 'merged' ? { result: 'skipped' } : syncBase(milestone, orch)
+    const released = landing.state === 'merged' ? [] : releaseStale({ ...milestone }, runId)
+    print(workList(milestone, { ...flags, run: runId, dir: orch }, { run: runId, runDir, orchestrator: orch, landing: landing.state, landingPr: landing.number, sync, released, pruned: removed.length, install: installed.install, keepalive }))
+  },
+
+  refill: (flags) => {
+    need(flags, 'milestone', 'holder', 'run', 'dir')
+    const milestone = loadMilestone(flags)
+    print(workList(milestone, flags, { run: flags.run, landing: landingState(milestone.slug).state }))
+  },
+
+  merge: (flags) => {
+    need(flags, 'milestone', 'pr', 'run-dir')
+    const runDir = path.resolve(flags['run-dir'])
+    const orch = path.join(runDir, 'orchestrator')
+    const milestone = loadMilestone({ ...flags, dir: flags.dir ?? orch })
+    const n = String(flags.pr)
+    const view = ghJson(['pr', 'view', n, '--json', 'comments,headRefOid,headRefName,commits,body,state'])
+    if (view.state === 'MERGED') return print({ result: 'merged', pr: Number(n), already: true })
+    const id = parseMarker('jmr-pr', view.body)?.id ?? null
+    const lastCommitAt = view.commits.map((c) => c.committedDate).sort().at(-1) ?? null
+    const marks = reviewState({ comments: trusted(view.comments), headSha: view.headRefOid, lastCommitAt })
+    if (!marks.approved) return print({ result: 'not-approved', pr: Number(n), latest: marks.latest }), process.exit(EXIT.unclaimable)
+    const branch = view.headRefName
+    run('git', ['fetch', '--quiet', 'origin', milestone.branch, branch])
+    let head = view.headRefOid
+    const behind = run('git', ['merge-base', '--is-ancestor', `origin/${milestone.branch}`, `origin/${branch}`], { allowFail: true }).status !== 0
+    if (behind) {
+      // Catch up in a worktree of the branch; a clean merge keeps the approval.
+      const wt = path.join(runDir, `merge-${n}`)
+      rmSync(wt, { recursive: true, force: true })
+      run('git', ['worktree', 'prune'], { allowFail: true })
+      run('git', ['worktree', 'add', '--quiet', '--detach', wt, `origin/${branch}`])
+      const merged = git(wt, ['merge', '--no-edit', `origin/${milestone.branch}`], { allowFail: true })
+      if (merged.status !== 0) {
+        const files = conflictedFiles(wt).map((file) => ({ file, kind: conflictKind(file) }))
+        git(wt, ['merge', '--abort'], { allowFail: true })
+        return print({ result: 'conflict', pr: Number(n), branch, worktree: wt, files }), process.exit(EXIT.conflict)
+      }
+      installInto(milestone, wt, existsSync(orch) ? orch : null)
+      for (const command of checkCommands(milestone)) {
+        if (!shell(wt, command)) return print({ result: 'check-failed', pr: Number(n), command, worktree: wt }), process.exit(EXIT.error)
+      }
+      git(wt, ['push', '--quiet', 'origin', `HEAD:${branch}`])
+      head = git(wt, ['rev-parse', 'HEAD']).stdout.trim()
+      const round = marks.rounds
+      gh(['pr', 'comment', n, '--body', `jmr-cycle review round ${round}: approve ${head}\n\nCarried over from ${view.headRefOid.slice(0, 12)} after a clean merge of \`${milestone.branch}\`.`])
+      run('git', ['worktree', 'remove', '--force', wt], { allowFail: true })
+    }
+    // Each pull request waits on its own CI; only the merge itself is one at a time.
+    const deadline = Date.now() + Number(flags['timeout-minutes'] ?? 60) * 60e3
+    let verdict
+    for (;;) {
+      const r = run(GH, ['pr', 'checks', n, '--json', 'name,bucket'], { allowFail: true })
+      // gh exits 1 with "no checks reported" when no workflow runs for this base branch.
+      const rows = r.stdout.trim() ? JSON.parse(r.stdout) : /no checks/i.test(r.stderr) ? [] : die(`gh pr checks failed: ${r.stderr.trim()}`)
+      verdict = checksVerdict(rows)
+      if (verdict === 'fail') return print({ result: 'ci-failed', pr: Number(n), failing: rows.filter((c) => ['fail', 'cancel'].includes(c.bucket)).map((c) => c.name) }), process.exit(EXIT.error)
+      if (verdict !== 'pending') break
+      if (Date.now() > deadline) return print({ result: 'ci-pending', pr: Number(n) }), process.exit(EXIT.lost)
+      sleep(Number(process.env.JMR_CYCLE_CHECKS_POLL_MS ?? 30e3))
+    }
+    const unlock = mergeLock(runDir)
+    try {
+      for (const wt of worktreePaths()) {
+        const at = run('git', ['-C', wt, 'rev-parse', '--abbrev-ref', 'HEAD'], { allowFail: true }).stdout.trim()
+        if (at === branch) run('git', ['worktree', 'remove', '--force', wt], { allowFail: true })
+      }
+      const how = id === 'SYNC' ? '--merge' : '--squash'
+      const done = run(GH, ['pr', 'merge', n, how, '--delete-branch'], { allowFail: true })
+      if (done.status !== 0) return print({ result: 'conflict', pr: Number(n), detail: (done.stderr || done.stdout).trim() }), process.exit(EXIT.conflict)
+      if (id && id !== 'SYNC') {
+        const issue = ticketIssues(milestone.slug, listMilestoneIssues(milestone.slug)).get(id)
+        if (issue) closeTicket(issue, n)
+      }
+      if (existsSync(orch)) {
+        git(orch, ['fetch', '--quiet', 'origin', milestone.branch], { allowFail: true })
+        git(orch, ['checkout', '--quiet', '--detach', `origin/${milestone.branch}`], { allowFail: true })
+        installInto(milestone, orch, null)
+      }
+    } finally {
+      unlock()
+    }
+    print({ result: 'merged', pr: Number(n), ticket: id, head, caughtUp: behind, checks: verdict })
+  },
+
+  heartbeat: (flags) => {
+    need(flags, 'milestone', 'ticket', 'run')
+    const issue = ticketIssues(flags.milestone, listMilestoneIssues(flags.milestone)).get(flags.ticket)
+    if (!issue) die(`no issue for ticket ${flags.ticket} in milestone ${flags.milestone}`, EXIT.invalid)
+    gh(['issue', 'comment', String(issue.number), '--body', heartbeatLine(flags.run)])
+    print({ ticket: flags.ticket, issue: issue.number, heartbeat: true })
+  },
+
+  resume: () => {
+    const status = ghJson(['issue', 'list', '--label', LABELS.status, '--state', 'all', '--limit', '500', '--json', 'number,body,state,url'])
+      .map((i) => ({ ...parseMarker('jmr-status', i.body), number: i.number, state: i.state, url: i.url }))
+      .filter((m) => m.milestone)
+    const known = new Set(status.map((m) => m.milestone))
+    const heads = run('git', ['ls-remote', '--heads', 'origin', 'milestone/*'], { allowFail: true })
+      .stdout.trim().split('\n').filter(Boolean)
+      .map((line) => line.split('refs/heads/milestone/')[1]).filter(Boolean)
+    print({
+      resume: status.filter((m) => m.state === 'OPEN').map((m) => ({ milestone: m.milestone, statusIssue: m.number, url: m.url })),
+      unpublished: heads.filter((slug) => !known.has(slug)),
+    })
+  },
+
+  keepalive: (flags) => {
+    need(flags, 'milestone', 'run', 'holder', 'run-dir')
+    const every = Number(process.env.JMR_CYCLE_KEEPALIVE_MS ?? 30 * 60e3)
+    // Renews the lease while the run's folder exists; step 12 deletes it.
+    for (;;) {
+      sleep(every)
+      if (!existsSync(flags['run-dir'])) return
+      if (takeLease(flags.milestone, flags.run, flags.holder).code) return
     }
   },
 

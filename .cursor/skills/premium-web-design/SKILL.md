@@ -32,7 +32,7 @@ Then copy `<skill-dir>/kit/story.js` and `<skill-dir>/kit/story.css` into the pr
 
 ## 1. Brief
 
-Write a `PRODUCT.md` of 20 lines or fewer:
+Write a `PRODUCT.md` of 30 lines or fewer:
 
 ```md
 # Product
@@ -47,6 +47,24 @@ Write a `PRODUCT.md` of 20 lines or fewer:
 ```
 
 Facts come from the client. Never invent one (`references/copy.md`).
+
+### Category opposite
+
+Before you choose a look, an object or a line of copy, add a `## Opposite` table of four rows to `PRODUCT.md`. Each row names a cliché that the category's competitors repeat and what this brand does instead:
+
+```md
+## Opposite
+| Competitor cliché                         | Our opposite                                       |
+|-------------------------------------------|----------------------------------------------------|
+| stock photo of a smiling team at a laptop | the real workshop, shot at the bench               |
+| "all-in-one platform for growing teams"   | the one job it does, in the customer's words       |
+| navy and electric blue                    | the colours of the material the product is made of |
+| a grid of six icon features               | one object that shows the product working          |
+```
+
+- Find the clichés on the pages of three or four real competitors. Write down only what you saw on those pages.
+- Each opposite must be something this brand can back with a real fact, photograph or product. An opposite with nothing behind it is another slogan.
+- Sections 3 to 7 follow the table. When a choice matches a cliché in the left column, change the choice.
 
 Redesigning a page that exists? First list what is wrong with it from `<skill-dir>/../jmr-unslop/references/signs.md`, so the new page does not carry those signs over.
 

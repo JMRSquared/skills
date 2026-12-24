@@ -1,7 +1,7 @@
 # Step 7: review
 
-Review one pull request as soon as it is ready: when its implementer reports in the step 6 pipeline, or at the start of the pipeline for pull requests already in `state.review` and the SYNC pull request. Run `$CYCLE marks --pr <n>` first. Skip it when `approved` is true (go to step 8) or `needsFix` is still true.
+Start a reviewer for each `review` row of the work list and for each pull request an implementer or fixer just opened or updated. The reviewer must not have written it. Run it on the row's `tier` (`worker`, or `planner` for a ticket marked `risk`). Give it the pull request number, its branch and `$RUN`. Tell it to read `<this skill's directory>/briefs/reviewer.md` first. It takes one reviewer slot.
 
-Start a fresh reviewer that did not write it. Give it the pull request number, its branch and `$RUN`. Tell it to read `<this skill's directory>/briefs/reviewer.md` first. It takes one `--parallel` slot.
+When a reviewer has not reported after 20 minutes, close it and start one more reviewer on `planner` with the same brief, in this cycle. When that one also runs out, leave the pull request open with a comment saying the review timed out; the next cycle picks it up.
 
-When `nextRound` would be 4, escalate (rule 5) in place of a fourth review. When the reviewer reports, remove its `review-<n>` worktree.
+When the reviewer reports, remove its `review-<n>` worktree.
