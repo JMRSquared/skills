@@ -1,7 +1,7 @@
 ---
 name: jmr-generate-video
-description: Make a cinematic video advert for a website, product or service, like a real commercial. Every shot is a generated photograph of the real product in a real-looking place (Qwen-Image and Qwen-Image-Edit), brought to life as moving video (Wan 2.2) on a Google Colab GPU the user starts. A natural voice copied from a real narrator speaks a few lines here and there, music chosen for the film plays under it and the shots cut on the music's beats with a few words set like film titles. Story format (1080x1920) by default, usually 20 to 35 seconds. Use when the user runs /jmr-generate-video or /generate-video, or asks for a promo video, video ad, launch video, product advert or social video for a site or product. Not for editing camera footage (use jmr-video-editing).
-version: 8.0.0
+description: Make a cinematic video advert for a website, product or service, like a real commercial. Every shot is a generated photograph of the real product in a real-looking place (Qwen-Image and Qwen-Image-Edit), brought to life as moving video (Wan 2.2) on a Google Colab GPU the user starts. A natural voice copied from a real narrator speaks a few lines here and there, music chosen for the film plays under it and the shots cut on the music's beats with a few words set like film titles. Story format (1080x1920) by default, usually 20 to 35 seconds. It also makes a launch film for an app, SaaS product or online shop: full-frame motion graphics with a 3D phone, short typed lines and the product's real screens, items and prices, with no GPU needed. Use when the user runs /jmr-generate-video or /generate-video, or asks for a promo video, video ad, launch video, product advert or social video for a site or product. Not for editing camera footage (use jmr-video-editing).
+version: 8.1.0
 ---
 
 # /jmr-generate-video
@@ -30,6 +30,16 @@ Take options from the user's message, state the defaults in one short line and s
 | Voice | "a British man", "a warm woman", "my voice" plus a clip, "no voice" | a narrator chosen for the brand (`"$SCRIPT" voices`) |
 | Music | a song, a link, a mood | chosen for the film's feeling ([references/sound.md](references/sound.md)) |
 | Language | "in French" | English |
+
+### Which film
+
+Three films come out of this skill. Pick from the source and what the user asked for, and say which in the opening line.
+
+- **Showreel**: the source is a design studio, agency, portfolio, freelancer, brand identity or capability deck where the work itself is logos, posters, typography, UI screens or project stats, or they ask for a showreel or brand reel. Do Step 1 without the voice and GPU parts, then follow [references/graphic-motion.md](references/graphic-motion.md) in place of Steps 2 to 7.
+- **Launch film**: they say "launch video", "launch film", "motion graphics" or "app video", or the product is mainly used on a screen (an app, SaaS, online shop or booking site) and they did not ask for a filmed look. Do Step 1 without the voice and GPU parts, then follow [references/launch-film.md](references/launch-film.md) in place of Steps 2 to 7.
+- **Commercial**: they ask for something cinematic, filmed or with a voice, or the product is a thing or a place best shown in the real world. Follow the steps below.
+
+**Automatic graphic-motion beats across all videos:** You do not need the user to ask for graphic motion. In any commercial or launch film, read [references/graphic-motion.md](references/graphic-motion.md) and automatically weave in one or two restrained three-colour graphic-motion beats (such as a headline stat opener, a logo medallion reveal, a scrolling UI card wall or a dot-matrix milestone counter via `scripts/showreel.mjs --scene <name>`) wherever the product's real facts in `context.md` make that beat stronger than a static title or extra shot.
 
 ## Step 1: set up and gather the facts
 
@@ -66,6 +76,8 @@ Give the user the notebook (copy it where they can open it, for example with jmr
 Read [references/idea.md](references/idea.md) and [references/cinema.md](references/cinema.md). Choose one idea and write `<out>/SPEC.md` with the idea, the shot list (size, subject, light, camera move, line or beats, words on screen) and the five devices. Run `"$SCRIPT" series <out>`.
 
 A film may hold one paper insert, where a marker or pen picks out the price or a fact on a printed page and a match-cut leads back into a generated shot. Read [references/paper-inserts.md](references/paper-inserts.md) before planning one. Leave it out unless one line needs that proof.
+
+Where a commercial has a real headline stat, chapter break, logo reveal or milestone count in `context.md`, plan a short 2 to 4 second graphic-motion insert from [references/graphic-motion.md](references/graphic-motion.md) (`scripts/showreel.mjs --scene <name>`) cut on the beat so the pacing and visual contrast stay sharp automatically.
 
 Then write `<out>/film.json`: the `look`, the voice, the music and one scene per shot with its `still`, `motion` and `line` or `beats`. The voice speaks in short lines with silent shots between them. At least a third of the film has no voice.
 

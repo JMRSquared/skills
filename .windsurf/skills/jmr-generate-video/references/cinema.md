@@ -64,6 +64,8 @@ The voice speaks here and there, like a narrator in a film, never all the way th
 
 Words are few and set like a film's titles: Instrument Serif, white, a soft shadow, rising out of a blur the moment the voice says them. Show only the words that carry the idea: the hook, a number, the price, the address. Put them where the picture is calm (sky, wall, table top), never across the product. Each scene's words sit in `#<id>-words`; `data-word` links a written form to the spoken one ("R150" to "fifty").
 
+When a hero shot has a clean foreground subject moving through golden-hour or studio light (a car, a person or a product silhouette) and a single one-word payoff, you can layer the headline slightly behind the foreground subject (depth-occluded title) or transition into a short 2 to 4 second sunlit `rackFocus` or frosted-glass `cardPick` beat from [graphic-motion.md](graphic-motion.md) whenever the story shifts between real-world footage and an app/booking step.
+
 ## The cut
 
 `sync` sets when each shot starts and how long it lasts. A shot longer than its clip plays slower, down to half speed, which reads as slow motion. A scene that would need slower than that is split in two. Every shot also pushes in slowly by 6% over its length. Cuts are hard, on the beat: no wipes, flashes or spins.
