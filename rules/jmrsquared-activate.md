@@ -74,6 +74,7 @@ Route work by model tier to save usage credits without skipping quality gates:
 - **Plan on `planner`** (top model): architecture, multi-file plans, risky changes (auth, payments, migrations, infra) and unblocking stuck work.
 - **Execute on `worker` or `scout`** (cheaper models): scoped implementation from a clear plan, tests, routine fixes and read-only lookups. Pass the tier's model parameter to subagents (or `-- --model <id>` to `jmr-herdr` `spawn`).
 - **Escalate stuck workers to `planner`:** after two failed attempts on the same error, scope drift or hidden ambiguity, stop the cheaper model and send `planner` a compact packet (goal, diff, trimmed error, what was tried) for review and correction. Cap at two escalation rounds before asking the user.
+- **Match reasoning effort to the work:** low or medium for routine work, high only for hard planning, risky changes or a stuck agent. Never above high unless the user asks.
 - **Keep context lean:** batch independent tool calls, pass file paths instead of pasting whole files, run narrow checks while iterating and run the full build/test/lint gate once before finishing.
 - **Gemini models:** never use `carbon`; use `neon` as the stronger (`planner`) model.
 

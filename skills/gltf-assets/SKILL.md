@@ -1,6 +1,6 @@
 ---
 name: gltf-assets
-description: Search and download glTF/GLB models and HDRIs for React Three Fiber and /premium-web-design. Poly Haven (photoreal CC0, no key) plus Sketchfab (broad CC catalogue, SKETCHFAB_TOKEN to download). Triggers on "find a 3d model", "download a gltf", "sketchfab", "polyhaven", "hdri", useGLTF, or /gltf-assets. Companion to pngimg-assets (2D cutouts).
+description: Search and download glTF/GLB models and HDRIs for React Three Fiber and /premium-web-design. Poly Haven (photoreal CC0, no key) plus Sketchfab (broad CC catalogue, SKETCHFAB_TOKEN to download). Triggers on "find a 3d model", "download a gltf", "sketchfab", "polyhaven", "hdri", useGLTF, or /gltf-assets. Companion to jmr-image (2D photos and cutouts).
 version: 1.0.0
 ---
 
@@ -8,7 +8,7 @@ version: 1.0.0
 
 **Companion:** `/gltf-assets`
 
-Pairs with `/pngimg-assets` (2D PNG cutouts) and `/premium-web-design`. Two sources, one script:
+Pairs with `/jmr-image` (2D photos and PNG cutouts) and `/premium-web-design`. Two sources, one script:
 
 | Source | What | Auth | Licence |
 |--------|------|------|---------|

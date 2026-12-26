@@ -379,7 +379,7 @@ system: scrub it, mask it, parallax it, depth-layer it.
 ## Licensing
 
 Unsplash and Pexels are free for commercial use with no attribution required;
-credit anyway. `/jmr-image` reaches Unsplash, Pexels, and pngimg; pngimg and
-`/pngimg-assets` cutouts are CC BY-NC, so mockups and non-commercial work only.
+credit anyway. `/jmr-image` reaches Unsplash, Pexels and pngimg. Its pngimg
+cutouts are CC BY-NC, so mockups and non-commercial work only.
 Poly Haven is CC0. Confirm the current licence before a commercial
 launch, and never ship a client site on an asset whose licence you did not check.

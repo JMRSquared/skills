@@ -34,7 +34,6 @@ version: 1.0.0
 - `naming-imports-exports` — camel/Pascal/kebab/snake, named exports, `~` alias.
 - `code-quality` — DRY, SRP, early returns, no `any`, Zod at boundaries, domain folders on any project.
 - `npm-local-publish` — Dia + TTY local npm publish when CI OIDC / Trusted Publishing fails; `/npm-local-publish`.
-- `pngimg-assets` — pngimg.com transparent PNG search/download with CC BY-NC gate; `/pngimg-assets`.
 - `gltf-assets` — Sketchfab + Poly Haven glTF/GLB + HDRI search/download for R3F; `/gltf-assets`.
 - `jmr-image` — Unsplash + Pexels + pngimg photography search/download; `/jmr-image`.
 - `jmr-logo-design`: logo, wordmark, app icon or favicon from brief to SVG kit, with a concept checkpoint; `/premium-web-design` uses it when the brand has no logo; `/jmr-logo-design`.
@@ -55,13 +54,12 @@ version: 1.0.0
 - `agents-execute`: unattended mission execution on a GitHub repo: spec → tickets as GitHub issues → `milestone/<slug>` branch → `/jmr-cycle` on `/loop` until the milestone is merged into main. `/agents-execute lets build` builds the repo's own spec.
 - `jmr-cycle`: one step of a milestone: claim, build in parallel, review every pull request, merge into `milestone/<slug>`, publish status; lands the milestone when every ticket is in.
 - `npm-local-publish` — `/npm-local-publish` — Dia + expect local npm release path.
-- `pngimg-assets` — `/pngimg-assets` — search + download CC BY-NC PNG cutouts.
 - `gltf-assets` — `/gltf-assets` — search + download glTF/GLB (Sketchfab + Poly Haven) and HDRIs.
 - `jmr-image` — `/jmr-image` — Unsplash then Pexels photography search + download.
 - `jmr-logo-design`: `/jmr-logo-design`: three tested logo concepts, then the kit for the one you pick.
 - `jmr-unslop`: `/jmr-unslop`: audit, one direction for your approval, then nine fix passes.
 - `jmr-design-taste`: `/jmr-design-taste`: a company site built and checked with tasteskill.
-- `jmr-generate-video`: `/jmr-generate-video` (alias `/generate-video`): a short cut-paper stop-motion advert made locally on a pinned HyperFrames, with cut-out product photos, stamped type and a score written for each film.
+- `jmr-generate-video`: `/jmr-generate-video`: a short cut-paper stop-motion advert made locally on a pinned HyperFrames, with cut-out product photos, stamped type and a score written for each film.
 - `jmr-video-editing`: `/jmr-video-editing`: modular six-step video editor for raw footage, B-roll, music beats and optional reference videos, rendering per-beat clips to MP4 locally across any AI agent.
 - `jmr-survey-form`: `/jmr-survey-form`: 10-question discovery survey and pilot sign-up form, with the promo video on top.
 - `jmr-grill-me`: `/jmr-grill-me`: numbered rounds of questions about a plan or idea until every decision is settled; changes nothing until you confirm.
@@ -76,9 +74,8 @@ version: 1.0.0
 - `/agents-execute`: hand off a mission for unattended execution until its milestone is merged.
 - `/jmr-cycle <slug>`: move a milestone forward one step. `node <jmr-cycle dir>/scripts/cycle.mjs loop --milestone <slug>` repeats it, one fresh session per cycle.
 - `/npm-local-publish` — publish to npm via Dia + TTY when Trusted Publishing is unavailable.
-- `/pngimg-assets` — search and download transparent PNGs from pngimg.com.
 - `/gltf-assets` — search and download glTF/GLB models and HDRIs.
-- `/jmr-generate-video` or `/generate-video`: a cut-paper advert in 4:5 with a voice chosen for the brand and music found for its mood; say square, story, wide, a voice ("a British man") or a mood ("funky") to change it.
+- `/jmr-generate-video`: a cut-paper advert in 4:5 with a voice chosen for the brand and music found for its mood; say square, story, wide, a voice ("a British man") or a mood ("funky") to change it.
 - `/jmr-video-editing`: edit raw footage and B-roll into a beat-synced MP4 (portrait, under 3 min by default), optionally matching a reference video or URL.
 - `/jmr-survey-form`: build a customer discovery survey as a Google Form.
 - `/jmr-grill-me`: get interviewed about a plan, decision or idea before acting on it.

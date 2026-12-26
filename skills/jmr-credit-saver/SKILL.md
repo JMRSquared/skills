@@ -33,6 +33,20 @@ Users can override any agent or tier in `~/.config/jmr-credit-saver/models.json`
      Pass `--escalated` when spawning a `planner` pane to unblock a stuck worker. Run `helper.mjs usage --table` to inspect tier, model and escalation usage across the session.
 4. **Verify before accepting.** Check the worker's diff and command output. A cheap model claiming "tests pass" is not proof until the verification command runs clean.
 
+## Reasoning effort
+
+Effort is a second dial next to the model. High effort on routine work uses many tokens for the same result.
+
+| Effort | Use for |
+|---|---|
+| Low | Lookups, status checks, mechanical edits, following a clear plan |
+| Medium | Normal implementation, tests, routine reviews. The default when unsure |
+| High | Hard planning, risky changes (auth, payments, migrations, infra), ambiguous bugs and unblocking a stuck worker |
+
+Do not use the levels above high unless the user asks. If low or medium effort fails twice on the same problem, raise the effort or escalate to `planner` instead of trying again at the same level.
+
+Set it when starting an agent (`claude --effort medium`, or the `-low`, `-medium` or `-high` ending of an Antigravity model name). An agent cannot change its own session's effort, so recommend a change to the user when the work no longer fits. Follow an effort level the user chose.
+
 ## Escalate when a cheaper model is stuck
 
 A cheaper model burning turns on a problem it cannot solve costs more than asking the top model once. Stop the `worker` or `scout` and escalate to `planner` as soon as any of these happen:
@@ -70,6 +84,22 @@ Model routing saves the most when paired with lean context and fewer round trips
 - **Run narrow checks while iterating.** Run the single touched test file during edits. Run the full build, test and lint gate once before finishing. Do not re-run a passing suite when no files changed.
 - **Use deterministic tools over model turns.** Let formatters, `lint:fix`, `rg`, `jq` and small scripts handle bulk edits or log filtering.
 - **Keep sessions fresh.** Compact or start a fresh session when switching to an unrelated task so old tool output does not ride along on every turn.
+
+## Clean out unused skills
+
+Every installed skill adds its name and description to each session. When the user asks for a clean-up, run:
+
+```bash
+node <this skill's dir>/scripts/skills.mjs --days 60
+```
+
+It lists each skill with its last recorded use, its token cost and any similar skills. It also lists the connected tools that were used. It only reads. Tokens are estimated at four characters each.
+
+Then give the user a list of what to keep, merge or switch off:
+
+- A skill without a recorded use may still be needed. Check whether a current project uses its technology first.
+- Prefer switching off over deleting. Copy the settings file before changing it.
+- Change nothing until the user agrees to the list.
 
 ## Helper script
 

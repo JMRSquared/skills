@@ -1,7 +1,7 @@
 ---
 name: jmr-image
-description: Search and download images from Unsplash, Pexels, and pngimg.com. Favours Unsplash then Pexels (commercial-safe) and falls back to pngimg for transparent cutouts. Triggers on "find an image of X", "download a photo", "get an image", "jmr-image", "/jmr-image". Unsplash uses UNSPLASH_ACCESS_KEY; Pexels uses PEXELS_API_KEY; pngimg needs no key.
-version: 1.0.0
+description: Search and download images from Unsplash, Pexels, and pngimg.com. Favours Unsplash then Pexels (commercial-safe) and falls back to pngimg for transparent cutouts. Triggers on "find an image of X", "download a photo", "get an image", "find a png of X", "transparent png", "cutout image", "pngimg", "jmr-image", "/jmr-image". Unsplash uses UNSPLASH_ACCESS_KEY; Pexels uses PEXELS_API_KEY; pngimg needs no key.
+version: 1.1.0
 ---
 
 # jmr-image — Unified Image Asset Skill
@@ -72,6 +72,16 @@ Options: `--source unsplash|pexels|pngimg|auto` (default auto), `--page N`, `--l
 6. **Attribute Unsplash** (required) and Pexels (do it anyway) in `CREDITS.md` or the UI if publicly visible.
 7. **Attribute pngimg** if applicable.
 8. **Optimise** before committing — 5–20 MB photos are common from Unsplash and Pexels originals.
+
+## Transparent cutouts from pngimg
+
+Use `--source pngimg`. These rules came from the former `pngimg-assets` skill.
+
+- Search with two or three nouns, like a filename. `"batman logo"` works and a full sentence finds nothing. If the search is empty, try the strongest noun alone.
+- One results page mixes near-duplicates, off-topic hits and very small files. Show the user the list before downloading and check each file's size.
+- When the subject comes in many variants (pets, food, furniture, tools, people), download at least three different ones and give each its own place on the page. Use six or more when the page is about that category. Do not repeat one cutout in every section.
+- One cutout is enough for a single product or logo, or when pngimg has only one usable file. Say so in `CREDITS.md`.
+- Credit every file you ship. Download one at a time.
 
 ## API keys
 
