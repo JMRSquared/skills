@@ -1,7 +1,7 @@
 ---
 name: jmr-3d-print
-description: Design, find, slice and print models on the user's 3D printer over the local network. Models parts as STL or 3MF (one part or object per colour on a multi-colour box), downloads models from Printables with their licence, slices headless with OrcaSlicer using the printer's official profile and quality presets, checks the G-code (time, grams, colour swaps, fit on the bed) and talks to a Klipper printer through Moonraker (status, filament slots, upload, job history, pause, resume, cancel, watch). Ships a tested profile for the Creality SPARKX i7 with CFS-lite, whose prints the user starts on the touchscreen. Use when the user asks to print something, make or design a printable part, find or download a model, estimate print time, slice a model, check or watch the printer, see which filament is loaded, or pause or cancel a print.
-version: 2.1.0
+description: Design, find, slice and follow 3D prints on the user's own printer over the local network, with OrcaSlicer and Klipper. Use when asked to print something, make a printable part, get a model from Printables, estimate print time, slice a file, or check, pause or cancel a print or see the loaded filament.
+version: 2.2.0
 ---
 
 # jmr-3d-print
@@ -21,38 +21,37 @@ node $S/printer.mjs watch --wait 10        # background; exits when the job ends
 
 ## Safety rules
 
-A print is a physical job that runs for minutes to hours with a nozzle near 220 °C, so these rules work like the deploy rule.
+A print runs for hours with a nozzle near 220 °C, so these rules are as strict as the deploy rule.
 
-1. **The user starts every print.** On the SPARKX i7 profile (`"start": "screen"`) the user starts the file on the touchscreen and `printer.mjs start` refuses. That is the only start method that works there. It also means a person is at the printer and sees the bed. On printers whose profile allows API starts, start only when the user asked for this print in their current message and pass `--yes`. An earlier request, a plan or "go ahead with the design" does not count.
-2. **Show the full stats block before the user starts.** Paste the grouped `slice.mjs` stdout (Files / Print / Filament / Colour swaps / Tips / Problems) unchanged, including after `slice.mjs check`. Open the PNG previews when that helps the user check colours. Compare colours with `printer.mjs slots` and say so if a needed colour is not loaded. After design-only work (no slice yet), still report part names, overall size (W × D × H mm) and filament/colour per part in the same grouped style.
-3. **Ask the user to check the bed is empty and clean.** The SPARKX i7 camera only streams video to a browser, so the scripts can't take a picture of the bed. A part left on the bed, or purge strips from an earlier start, will catch the nozzle.
-4. Reading status, listing slots, downloading, slicing and uploading are always fine. Uploading does not start anything.
-5. Pause or cancel at once if `watch` or `status` shows something wrong (an unexpected pause, a start routine that repeats, temperatures far off target, an error), then tell the user what you saw. Never resume a paused print without asking: it may have paused for a runout, a tangle or a clog the user has to clear.
-6. Never edit `printer.cfg`, macros or firmware, never send raw G-code beyond what these scripts send and never SSH into the printer unless the user asks for that specific change. Reading files over SSH to debug also needs the user's go-ahead. Never store the root password anywhere. Never install firmware updates: on the SPARKX i7 an update can turn off root access and the network API this skill depends on.
-7. Keep the printer off the public internet. Moonraker has no login on the LAN. For remote access, recommend a VPN such as Tailscale, never a port forward.
-8. Run `printer.mjs watch` as a background command. Do not loop `sleep` in the foreground.
+1. **The user starts every print.** On the SPARKX i7 (`"start": "screen"`) they start it on the touchscreen and `printer.mjs start` refuses. That also puts a person in front of the bed. On a printer whose profile allows API starts, start only when they asked for this print in the current message, and pass `--yes`.
+2. **Show the full stats block first.** Paste what `slice.mjs` or `slice.mjs check` printed, unchanged. Compare its colours with `printer.mjs slots` and say when one is not loaded. For a design without a slice, give part names, overall size in mm and the colour of each part.
+3. **Ask the user to check that the bed is empty and clean.** The scripts cannot see it. A part or purge strip left there catches the nozzle.
+4. Reading status, downloading, slicing and uploading are always fine. None of them starts a print.
+5. Pause or cancel at once when `watch` or `status` shows something wrong: an unexpected pause, a repeating start routine, a temperature far off or an error. Then say what you saw. Never resume a paused print without asking, because there may be a tangle, clog or runout to clear.
+6. Do not edit `printer.cfg`, macros or firmware, send your own G-code or open SSH unless the user asks for that exact change. Never store the root password. Never install firmware: on the i7 an update can remove root access and the network API this skill needs.
+7. Keep the printer off the internet, because Moonraker has no login. For remote access suggest a VPN, never a port forward.
 
 ## Setup on a new machine
 
-`printer.mjs` reads `~/.config/jmr-3d-print/printer.json` (or `$XDG_CONFIG_HOME/jmr-3d-print/printer.json`):
+`~/.config/jmr-3d-print/printer.json` (or under `$XDG_CONFIG_HOME`) names the printer. `JMR_PRINTER_URL` and `JMR_PRINTER_PROFILE` override it. Keep the address out of the repo.
 
 ```json
 { "name": "Sparkx i7", "url": "http://<printer-ip>:7125", "profile": "sparkx-i7-0.4" }
 ```
 
-`JMR_PRINTER_URL` and `JMR_PRINTER_PROFILE` override the file. The address stays out of the repo because every install has its own printer. To find it, read the IP on the printer's screen (Settings, Network) and check `curl http://<ip>:7125/printer/info`. Many printers ignore ping, so probe the port, not the host.
+The address is on the printer's screen under Settings, Network. Check it with `curl http://<ip>:7125/printer/info`, since many printers ignore ping.
 
-OrcaSlicer: `slice.mjs` uses `orca-slicer` from `PATH`, then `$JMR_ORCA`, then the Flathub app `com.orcaslicer.OrcaSlicer`. The Flathub app runs on older distributions because it brings its own libraries. If none is installed, ask the user before installing it, since it is about 1 GB: `flatpak --user install -y flathub com.orcaslicer.OrcaSlicer`.
+`slice.mjs` finds `orca-slicer` on `PATH`, then `$JMR_ORCA`, then the Flathub app. If there is none, ask before installing it (about 1 GB): `flatpak --user install -y flathub com.orcaslicer.OrcaSlicer`.
 
 ## Workflow
 
 ### 1. Find or design the model
 
-**An existing model.** For a Printables link, run `fetch-model.mjs <url>` to list the files and licence, then `--file <name>` to download one. Tell the user the licence. Personal prints are fine under any licence; selling prints needs a licence that allows commercial use. A 3MF from Printables often carries the designer's settings (layer height, infill, supports); mention them, but slice with this printer's profile. For other sites, ask the user to download the file or use `gltf-assets`.
+**An existing model.** For a Printables link, run `fetch-model.mjs <url>` to list the files and licence, then `--file <name>` to download one. Tell the user the licence. Personal prints are fine under any licence; selling prints needs a licence that allows commercial use. A 3MF from Printables often carries the designer's settings (layer height, infill, supports); mention them, but slice with this printer's profile. For other sites, ask the user to download the file.
 
 **A new design.** Ask what the part is for, its size and which colours, unless the request already says. Check `printer.mjs slots` first so the design uses loaded colours. Build each colour as its own closed STL with OpenSCAD (`openscad -o part.stl part.scad`) or CadQuery if installed, or a short script that writes the mesh. Ask before installing a CAD tool.
 
-Design rules for FDM with a 0.4 mm nozzle, from the usual design guides:
+Design rules for FDM with a 0.4 mm nozzle:
 
 - Walls at least 0.8 mm (two lines). Make wall thickness a multiple of about 0.45 mm.
 - Overhangs up to 45° print without supports. Steeper faces need supports (`--set enable_support=1`) or a chamfer instead of a flat ceiling.
@@ -95,7 +94,7 @@ node $S/slice.mjs check <file.gcode>
 
 ### 5. Offer the print
 
-Paste the grouped stats block from the slice as-is. Add one plain sentence if useful, for example: "Shall I put it on the printer?" Then wait. Do not offer upload without that block.
+Paste the stats block, ask whether to put it on the printer and wait.
 
 ### 6. Upload, start and watch
 

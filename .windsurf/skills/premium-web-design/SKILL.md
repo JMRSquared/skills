@@ -1,7 +1,7 @@
 ---
 name: premium-web-design
-description: Build customer-facing websites around one realistic, playable object that is the product's own metaphor (a rail you push, a belt you flick, a lit 3D machine, a photoreal scene), framed by one plain typeface and very few words, with scroll wired through kit/story.js. Use when building or redesigning marketing sites, product sites, landing pages, launch pages, brand or campaign microsites; when the user runs /premium-web-design; or asks for premium, polished, award-winning, or cinematic web design. Do not auto-apply to authenticated app chrome (dashboards, settings, admin, CRUD), design-system primitives, or pure API/infra work unless explicitly invoked.
-version: 3.1.0
+description: Build or redesign a customer-facing website around one realistic object the visitor can play with, in a calm frame with very few words. Use for marketing, product, landing, launch and campaign pages, on /premium-web-design or when asked for premium, award-winning or cinematic web design. Not for dashboards, settings or other app screens unless asked.
+version: 3.2.0
 ---
 
 # /premium-web-design
@@ -78,8 +78,8 @@ Follow `references/the-object.md`. Write five candidates, test them and commit t
 
 **How it looks real** is decided before you build:
 
-- **Photo cutouts** of the real product: client photos first, then `scripts/find-photos.mjs`, `/jmr-image`, licensed Wikimedia Commons stand-ins from `jmr-design-taste` (`taste.sh run photos search`) or an image generator.
-- **3D** with real lighting and shadows: a model from `/gltf-assets` or careful procedural geometry. No raw boxes.
+- **Photo cutouts** of the real product: client photos first, then `scripts/find-photos.mjs`, `/jmr-assets`, licensed Wikimedia Commons stand-ins from `jmr-design-taste` (`taste.sh run photos search`) or an image generator.
+- **3D** with real lighting and shadows: a model from `/jmr-assets` or careful procedural geometry. No raw boxes.
 - **A generated photoreal scene or video** when a place or mood carries the brand. Use the image or video tools this session has. If it has none, tell the user and ask for a provider, then continue with the next-best honest option.
 - **A live diagram** when the product is invisible software, using its real nouns.
 

@@ -1,7 +1,7 @@
 ---
 name: geekmidas-toolbox
-description: "Use when building or editing a GeekMidas toolbox app: imports from `@geekmidas/*`, a `gkm.config.ts`, the `gkm` CLI, or the user asks for GeekMidas, toolbox or gkm. Declares endpoints and infrastructure as the app already does, keeps secrets in gkm and does not add a second API stack beside it."
-version: 1.0.0
+description: "House rules for apps built on the GeekMidas toolbox: which @geekmidas package owns which job, gkm secrets and no second API stack beside it. Use when a project imports @geekmidas/*, has a gkm.config.ts or uses the gkm CLI, or the user asks for GeekMidas or gkm."
+version: 1.1.0
 ---
 
 # GeekMidas toolbox
@@ -10,7 +10,7 @@ version: 1.0.0
 
 ## Stay on this stack
 
-A toolbox app does not also get a hand-rolled tRPC router, a second ORM or a raw SST app for the same job. Queries still follow `kysley-db`. HTTP handlers, databases, buckets, caches, queues, topics and crons belong to `@geekmidas/constructs`. A third-party SDK that no construct describes is a `Service` from `@geekmidas/services`.
+A toolbox app does not also get a hand-rolled tRPC router, a second ORM or a raw SST app for the same job. Queries still follow `database`. HTTP handlers, databases, buckets, caches, queues, topics and crons belong to `@geekmidas/constructs`. A third-party SDK that no construct describes is a `Service` from `@geekmidas/services`.
 
 Read `gkm.config.ts` and the existing endpoints before adding one. Match the style already in the repo. A current app declares a resource once (`KyselyDatabase`, `ObjectStorage`, `Cache`, `RestApi`, `Topic`, `Queue`) and passes it with `.dependsOn([...])`. An older app builds routes with `e.get(...)` from `@geekmidas/constructs/endpoints` and injects dependencies with `.services([...])`. Do not mix the two styles in one app.
 

@@ -1,7 +1,7 @@
 ---
 name: jmr-cycle
-description: Use when the owner runs /jmr-cycle, or /loop or a scheduled routine runs it, to move a milestone that /agents-execute published one cycle forward or to refresh its build status. Slash-command only; agents without slash support should run `node <this skill's directory>/scripts/cycle.mjs loop --milestone <slug>` or invoke the underlying commands directly.
-version: 2.0.0
+description: Move a milestone published by /agents-execute one step forward (build, review, merge) or report its status. Use only when the owner, a loop or a scheduled run starts /jmr-cycle. To repeat it, run `scripts/cycle.mjs loop --milestone <slug>` from this folder.
+version: 2.1.0
 ---
 
 # /jmr-cycle
@@ -34,7 +34,7 @@ Time limits: a reviewer gets 20 minutes and a builder or fixer 2 hours. Past tha
 
 ## Authority
 
-Running `/jmr-cycle`, by hand, from a loop, from a routine or from `/agents-execute`, is the owner's standing approval for this run. It replaces the deploy, commit and merge confirmations in `jmr-standing-rules` and the branch echo in `jmr-commit`, for these actions only:
+Running `/jmr-cycle`, by hand, from a loop, from a routine or from `/agents-execute`, is the owner's standing approval for this run. It replaces the deploy, commit and merge confirmations in `jmr-standing-rules` and `jmr-commit`, for these actions only:
 
 - creating, labelling, claiming, commenting on and closing `milestone:<slug>` issues, including the status issue
 - creating ticket branches and `chore/<slug>-sync-base`; committing, pushing and opening pull requests into `milestone/<slug>`; commenting reviews on them; merging `milestone/<slug>` into a ticket branch to bring it up to date

@@ -11,9 +11,9 @@ SKILL.md holds the design rules. This file holds what you need to run them.
 
 **Auto-fire** on customer-facing visual surfaces: new sites, redesigns, marketing and product pages, landing pages, brand and campaign microsites.
 
-**Do not auto-fire** on authenticated app chrome, design-system work or pure logic, API or infra edits. `/premium-web-design` applies it on demand. `/jmr-unslop` covers app screens that look generated. When `react-tsx-component` also applies, this skill owns the visual direction and that one owns component form.
+**Do not auto-fire** on authenticated app chrome, design-system work or pure logic, API or infra edits. `/premium-web-design` applies it on demand. `/jmr-unslop` covers app screens that look generated. When the page is React, this skill owns the visual direction and `code-quality` owns component form.
 
-**Companions:** photography → `scripts/find-photos.mjs` (no key, contact sheet) or `/jmr-image` (Unsplash then Pexels). `/jmr-image` with neither `UNSPLASH_ACCESS_KEY` nor `PEXELS_API_KEY` searches pngimg only, which is CC BY-NC and not for commercial work. Logo → `/jmr-logo-design`. Slop audit → `jmr-unslop`'s `references/signs.md`. glTF/GLB and HDRIs → `/gltf-assets`.
+**Companions:** photography → `scripts/find-photos.mjs` (no key, contact sheet) or `/jmr-assets` (Unsplash then Pexels). `/jmr-assets` with neither `UNSPLASH_ACCESS_KEY` nor `PEXELS_API_KEY` searches pngimg only, which is CC BY-NC and not for commercial work. Logo → `/jmr-logo-design`. Slop audit → `jmr-unslop`'s `references/signs.md`. glTF/GLB and HDRIs → `/jmr-assets`.
 
 ## Can you see your work?
 

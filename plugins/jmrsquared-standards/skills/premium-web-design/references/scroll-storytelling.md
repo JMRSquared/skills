@@ -286,6 +286,6 @@ clinic, a restaurant and a shop have a story with parts, not with movements.
 Tier A with real photography beats a half-landed pinned section in front of
 any jury. Do not build Tier C without a credible model: a primitive box
 standing in for a real product fails this skill outright, so source one with
-`/gltf-assets` (Poly Haven is CC0 and needs no key) or stay at Tier B. And do
+`/jmr-assets` (Poly Haven is CC0 and needs no key) or stay at Tier B. And do
 not add a beat because the page feels short. Three beats that each change one
 thing beat six that each change nothing.

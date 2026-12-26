@@ -1,22 +1,12 @@
 ---
 name: jmr-commit
-description: Use when the user asks to generate a commit message, runs /jmr-commit, or after staging changes. Produces Gitmoji + Conventional Commit messages (see https://gitmoji.dev/), plain-language clarity, and echoes the branch/stage confirmation from jmr-standing-rules before committing.
-version: 1.0.0
+description: Write a commit message with one Gitmoji and the Conventional Commits format, and confirm the branch and stage before committing. Use when committing, when asked for a commit message or on /jmr-commit.
+version: 2.0.0
 ---
 
-# Commit Workflow
+# /jmr-commit
 
-Follow [gitmoji](https://gitmoji.dev/) for emoji meaning and [Conventional Commits](https://www.conventionalcommits.org/) for structure. Prefer **clear, specific** subjects: name the behavior or area changed, not vague words like “stuff”, “misc”, or “updates”.
-
-## Before committing
-
-Echo to the user:
-
-> "About to commit to branch `<branch>` targeting stage `<stage>` — confirm?"
-
-`<branch>` = `git branch --show-current`. `<stage>` comes from the worktree's Active Development Setup section. Wait for `yes` (or explicit alternative) before running `git commit`.
-
-## Message format
+First confirm, unless the user has already approved this commit or given standing approval: "About to commit to branch `<branch>` targeting stage `<stage>`. Confirm?" The stage is in the worktree's Active Development Setup section.
 
 ```
 <emoji> <type>(<scope>): <subject>
@@ -24,65 +14,16 @@ Echo to the user:
 <body>
 ```
 
-- **Emoji:** one Unicode emoji at the start of the subject line, chosen from [gitmoji.dev](https://gitmoji.dev/) to match the **primary** intent of the change (not `:shortcode:` in the final message — use the real character).
-- **Type:** `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`, `build`, `ci`, `style`, or another conventional type that fits the emoji (keep types consistent with team tooling).
-- **Scope:** optional — package or area (`api`, `web`, `db`, `infra`, `auth`).
-- **Subject:** imperative mood, lowercase, ≤72 characters, no trailing period, **specific** (what changed and where, in plain language).
-- **Body:** wrap ~72 chars. Explain *why* when it is not obvious; omit for trivial changes. Use `BREAKING CHANGE:` in the body when applicable.
-
-## Emoji quick map
-
-Use [gitmoji.dev](https://gitmoji.dev/) as the full catalogue. Common picks:
-
-| Emoji | Typical type | Use |
-|-------|----------------|-----|
-| ✨ | feat | New user-visible capability |
-| 🐛 | fix | Bug fix |
-| ♻️ | refactor | Refactor without behavior change |
-| 🎨 | style | Structure/format (non-functional layout of code) |
-| ⚡️ | perf | Performance |
-| 🔥 | chore | Remove code or files |
-| ✅ | test | Add, update, or fix tests |
-| 📝 | docs | Documentation |
-| 🔧 | chore | Configuration |
-| 👷 | ci | CI |
-| 💚 | ci | Fix CI |
-| ⬆️ / ➕ / ➖ | build | Dep upgrades / add / remove |
-| 🗃️ | chore | Database migrations/schema |
-| 💄 | style | UI and styling |
-| 🔒️ | fix | Security / privacy |
-| 🚨 | fix | Fix compiler or linter issues |
-| 💥 | feat | Breaking change |
-
-## Good examples
-
 ```
-✨ feat(api): add batch import endpoint
+🐛 fix(auth): redirect only after the session is loaded
 
-Imports run in chunks of 100 to stay under the Lambda payload limit.
+Cold starts raced the profile query against refresh and sent signed-in
+users to /login. The redirect now waits for sessionLoaded.
 ```
 
-```
-🐛 fix(auth): redirect only after session is loaded
-
-Cold starts raced the profile query against refresh and sent authenticated
-users to /login. Gate redirect on sessionLoaded.
-```
-
-## What to avoid
-
-- Vague subjects: `chore: stuff`, `fix: bug`, `update: misc`.
-- Trailing periods on the subject.
-- Title case or sentence case in the subject (`feat: Add endpoint` — wrong).
-- Stacking unrelated changes into one message; split commits when intents differ.
-- `--no-verify` or amending to bypass hooks — fix the failure and commit cleanly.
-
-## Optional local CLI
-
-If [gitmoji-cli](https://github.com/carloscuesta/gitmoji-cli) is installed (`yarn global add gitmoji-cli`), interactive commits can use `gitmoji -c`. Ensure `$(yarn global bin)` is on your `PATH` (often `~/.yarn/bin`).
-
-## What "done" looks like
-
-- Branch/stage confirmation sent and acknowledged.
-- Commit runs cleanly (no hook failure).
-- One leading gitmoji from [gitmoji.dev](https://gitmoji.dev/), plus Conventional Commits shape and a **clear** subject.
+- One real emoji character for the main purpose, never a `:shortcode:`. The usual ones: ✨ feat, 🐛 fix, 🔒️ security fix, ♻️ refactor, ⚡️ perf, ✅ test, 📝 docs, 💄 UI style, 🔥 removal, 🗃️ database, 🔧 config, 👷 CI, 💚 CI fix, ⬆️ ➕ ➖ dependencies, 🚨 lint, 💥 breaking change. The full list is at [gitmoji.dev](https://gitmoji.dev/).
+- The scope is optional: a package or area.
+- The subject is an imperative in lowercase, up to 72 characters, with no full stop. It names what changed and where.
+- The body says why, wrapped at 72. Leave it out when the subject says enough. Add `BREAKING CHANGE:` when it applies.
+- One purpose per commit. Stage only the files that belong to it and leave other people's changes alone.
+- When a hook fails, fix the cause. Never use `--no-verify`.

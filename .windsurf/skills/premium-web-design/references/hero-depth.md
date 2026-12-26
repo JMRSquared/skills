@@ -56,7 +56,7 @@ Before requesting or generating any hero imagery, name the planes.
 ## 3. Real compositing assets, not state
 
 For a photographic hero, prepare real compositing assets (or use
-`/gltf-assets` / `/jmr-image` to source them):
+`/jmr-assets` to source them):
 
 1. Create a clean background plate with the extracted subject removed and the
    space behind it rebuilt. Otherwise the moving cutout exposes a duplicate

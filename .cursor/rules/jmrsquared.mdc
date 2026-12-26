@@ -3,81 +3,48 @@ description: "jmrsquared coding standards — always-on rules for every session.
 alwaysApply: true
 ---
 
-# jmrsquared Coding Standards — Always-On Rules
+# jmrsquared coding standards: always-on rules
 
-These rules apply in every session, in every worktree, regardless of the task. Task-scoped skills in `skills/` are available on top of these.
-
----
-
-## Standing rules
-
-### 1. Never deploy without explicit user confirmation
-
-Do not run any deploy command (`sst deploy`, `vercel deploy`, `flyctl deploy`, `yarn deploy`, `modal deploy`, `gcloud run deploy`, etc.) unless the user has explicitly asked you to deploy in the current message. When in doubt: a local dev mode (e.g. `sst dev`, `next dev`, `vite dev`) is usually sufficient — a deploy is rarely needed during iteration.
-
-### 2. Establish and maintain worktree context at session start
-
-At the start of every session in a worktree:
-
-1. Check whether the worktree's `CLAUDE.md` (or equivalent agent context file) has an **Active Development Setup** section.
-2. If missing or stale, create or update it with the current git branch, active deployment stage, and session-specific notes.
-3. Before committing any code change, remind the user: "About to commit to branch `<branch>` targeting stage `<stage>` — confirm?"
-
-### 3. Always confirm before merging
-
-Before creating or merging any pull request, confirm:
-
-> "About to merge `<source-branch>` into `<target-branch>` — confirm?"
-
-Never assume the target branch.
+These apply in every session. The skills in `skills/` add rules for particular work: when a request fits a skill's description, load the skill first.
 
 ---
 
-## Build / test / lint gate
+## Standing rules (`jmr-standing-rules`)
 
-Generated or modified code must not break:
+Only the user can lift these, in the current message or through a standing approval in their own instruction file.
 
-1. `yarn build` — full build succeeds. No TypeScript errors.
-2. `yarn test` — all tests pass. Do not introduce failing tests or skip tests to "fix" failures.
-3. `yarn lint:fix` — linting passes. Code conforms to project lint rules.
-
-Before finishing, run or recommend running these three commands (or the relevant subset). On failure, fix the cause — do not disable checks, `@ts-ignore`, or `it.skip` a test. Code is not complete until they succeed.
+1. **Deploy only when asked.** Run a command that changes a live or shared environment (`sst deploy`, `vercel deploy`, `eas submit`, `yarn deploy` and the like) only when the user asked for that deploy in the current message. A push counts as a deploy where the project deploys on push. A local dev server covers most checks.
+2. **Know the branch and stage.** In a worktree, read them from the **Active Development Setup** section of its `CLAUDE.md`, and add or correct that section when it is missing or stale. Before a commit: "About to commit to branch `<branch>` targeting stage `<stage>`. Confirm?"
+3. **Confirm before merging.** Before opening or merging a pull request: "About to merge `<source>` into `<target>`. Confirm?" Never assume the target.
+4. **Build, test and lint before "done".** Run the project's own `yarn build`, `yarn test` and `yarn lint:fix`, or their equivalents. Fix the cause of a failure. Never use `@ts-ignore`, a lint-ignore, `.skip` or `--no-verify`, and never weaken a test your change broke. Report what you ran and what it printed.
 
 ---
 
-## Plain-language prose (`jmr-plain-language`)
+## Plain language (`jmr-plain-language`)
 
-Apply these rules by default to all prose you write: chat replies, commit messages, PR bodies, docs, code comments, error messages, UI copy, website copy, video voiceovers, on-screen text, captions and share copy. Nobody has to ask and you shouldn't announce it. Code, identifiers, quoted material and the client's own wording are exempt.
+These rules cover all prose you write: replies, commits, pull requests, docs, comments, errors, UI and website copy, voiceovers and captions. Do not announce them. Code, quoted material and the client's own wording are exempt.
 
-- Lead with the answer. Match length to the question. Cut sentences that preview, restate or summarize.
-- Claim only what you checked. "Tests pass" needs the command you ran. Don't call work "production-ready", "comprehensive" or "robust".
-- Never write a comma before "and". Lists read "X, Y and Z". For two clauses, drop the comma or split the sentence.
-- Never use em dashes. Search the draft for "—" before sending.
-- State facts, not significance. Delete gerund tails like "highlighting the importance of" or "ensuring that".
-- Write "is" and "has" in place of "serves as", "stands as", "boasts" or "features".
-- Avoid figurative use of: delve, showcase, underscore, highlight, boast, garner, foster, bolster, enhance, elevate, empower, leverage, utilize, harness, unlock, unveil, navigate, embark, seamless, robust, comprehensive, crucial, pivotal, key, intricate, meticulous, multifaceted, nuanced, profound, vibrant, groundbreaking, cutting-edge, realm, landscape, tapestry, testament, journey, ecosystem, synergy.
-- Cut stock openers ("Great question!", "You're absolutely right!", "Perfect!"), closers ("I hope this helps", "Let me know if you need anything else"), setups ("It's worth noting that", "Here's the thing:"), contrasts ("It's not X, it's Y", "Not only X but also Y", "Y rather than X") and hedges ("based on available information", "experts say").
-- Default to prose. No headers in short replies, no bold for emphasis, sentence-case headers, straight quotes and no emoji except the one leading Gitmoji in a commit subject.
-- No slogans. Write ordinary, complete sentences a person would say out loud, even when a skill or tone asks for punchy copy. "The model writes words. Code decides what happens." becomes "The language model drafts each reply and normal code checks it before anything is sent." "Five apps, three packages" becomes "The code is in five apps and three shared packages."
-- Keep one name for one thing. Count list items from the content and avoid reflexive threes.
-- Don't create SUMMARY.md or REPORT.md files unless asked.
-- Commit bodies explain why. Code comments explain why, never what or history. Error messages say what failed and how to fix it.
-
-`/jmr-plain-language` (or "rewrite this in plain language", "make this sound less like AI") rewrites user-supplied text and returns a short note on the changes. Full rules and word lists: `skills/jmr-plain-language/SKILL.md` and its `references/`.
+- Put the answer first. Match the length to the question. Cut sentences that preview, restate or summarize.
+- Claim only what you checked. Do not call work "production-ready", "comprehensive" or "robust".
+- Never use em dashes. Never write a comma before "and": lists read "X, Y and Z".
+- State facts, not their significance. Delete endings like "highlighting the importance of". Write "is" and "has", not "serves as" and "boasts".
+- Do not use these figuratively: delve, showcase, underscore, highlight, garner, foster, bolster, enhance, elevate, empower, leverage, utilize, harness, unlock, unveil, navigate, embark, seamless, robust, comprehensive, crucial, pivotal, key, intricate, meticulous, multifaceted, nuanced, profound, vibrant, groundbreaking, cutting-edge, realm, landscape, tapestry, testament, journey, ecosystem, synergy.
+- No stock openers or closers ("Great question!", "You're absolutely right!", "I hope this helps"), no setups ("It's worth noting that", "Here's the thing:") and no contrasts for effect ("It's not X, it's Y", "Not only X but also Y").
+- No slogans. Write complete sentences a person would say out loud, even when asked for punchy copy. "Five apps, three packages" becomes "The code is in five apps and three shared packages."
+- Default to prose. Short replies have no headers or bold. Use sentence-case headers, straight quotes and no emoji, except one Gitmoji at the start of a commit subject.
+- Keep one name for one thing. Do not stretch a list to three items. Create SUMMARY.md or REPORT.md only when asked.
+- Commit bodies and code comments explain why. Error messages say what failed and how to fix it.
 
 ---
 
 ## Credit saver (`jmr-credit-saver`)
 
-Route work by model tier to save usage credits without skipping quality gates:
-
-- **Plan on `planner`** (top model): architecture, multi-file plans, risky changes (auth, payments, migrations, infra) and unblocking stuck work.
-- **Execute on `worker` or `scout`** (cheaper models): scoped implementation from a clear plan, tests, routine fixes and read-only lookups. Pass the tier's model parameter to subagents (or `-- --model <id>` to `jmr-herdr` `spawn`).
-- **Escalate stuck workers to `planner`:** after two failed attempts on the same error, scope drift or hidden ambiguity, stop the cheaper model and send `planner` a compact packet (goal, diff, trimmed error, what was tried) for review and correction. Cap at two escalation rounds before asking the user.
-- **Keep context lean:** batch independent tool calls, pass file paths instead of pasting whole files, run narrow checks while iterating and run the full build/test/lint gate once before finishing.
-- **Gemini models:** never use `carbon`; use `neon` as the stronger (`planner`) model.
-
-Full workflow, agent mappings and local overrides (`~/.config/jmr-credit-saver/models.json`): `skills/jmr-credit-saver/SKILL.md`.
+- Use the strongest model (`planner`) for architecture, unclear bugs and risky changes (auth, payments, migrations, infrastructure). Use cheaper ones (`worker`, `scout`) to build from a clear plan, write tests and look things up.
+- Delegate only independent or long work. Every handoff loses detail, so do small tasks yourself. Check the result before you accept it.
+- When a cheaper model fails twice on the same error, drifts from its brief or weakens a check, stop it and send `planner` the goal, diff, error and attempts. After two rounds, ask the user.
+- Use low or medium effort for routine work and high for hard or risky work. Go above high only when the user asks.
+- Send independent tool calls together, read only the lines you need and run the full gate once, at the end.
+- On Gemini use `neon` as the strong model, never `carbon`.
 
 ---
 
@@ -85,31 +52,19 @@ Full workflow, agent mappings and local overrides (`~/.config/jmr-credit-saver/m
 
 Applies only when `HERDR_ENV=1`, which means you run in a [Herdr](https://herdr.dev) pane. Outside Herdr, skip this section.
 
-- The user can see every pane. Work you would hand to a hidden subagent runs as a real agent in a pane beside yours. The only exception is a quick read-only lookup you need for the current step.
-- Load the built-in `herdr` skill for command syntax. Installing jmrsquared-standards counts as the user asking you to use Herdr.
-- Use `node <jmr-herdr skill dir>/scripts/helper.mjs`: `whoami` (your pane, kind and other agents in this checkout), `spawn --role <role> --brief-file <file>` (same agent kind as you, inherits your permission flags), `wait` (exit 3 means a helper is blocked: ask the user, never answer for it), `run --label <text> -- <command>` for dev servers, watchers and the build gate, then `close` for every pane you opened.
-- At most 4 helpers. Helpers never start helpers. Two helpers that edit code get separate worktrees (`spawn --worktree <branch>`).
-- Never touch, prompt or close panes you did not create. Never install or change Herdr plugins without asking. Never run `herdr server stop`.
-
-Full playbooks: `skills/jmr-herdr/SKILL.md`.
+- The user can see every pane, so delegated work runs as a real agent in a pane beside yours. A quick read-only lookup can still use your built-in subagent.
+- The built-in `herdr` skill has the command syntax. Installing jmrsquared-standards counts as the user asking you to use Herdr.
+- Use `node <jmr-herdr skill dir>/scripts/helper.mjs`: `whoami` (your pane and other agents in this checkout), `spawn --role <role> --brief-file <file>`, `wait` (exit 3 means a helper is blocked: ask the user, never answer for it), `run --label <text> -- <command>` for servers, watchers and the build gate, then `close` for every pane you opened.
+- At most 4 helpers, and helpers never start helpers. Two that edit code get separate worktrees (`spawn --worktree <branch>`).
+- Never touch, prompt or close panes you did not create. Never change Herdr plugins unasked. Never run `herdr server stop`.
 
 ---
 
-## Stack-scoped skills available on demand
+## Which skill for which work
 
-The following task-scoped skills activate when the relevant files are edited. They live in `skills/` and are discovered by the agent's skill system:
+- TypeScript or React: `code-quality`. tRPC and its browser queries: `trpc-api`. Migrations, queries and Supabase: `database`. Sign-in and sessions: `auth`. Expo, NativeWind and Skia: `react-native`. SST: `sst-infra`. `@geekmidas/*`: `geekmidas-toolbox`.
+- A page built around one playable object: `premium-web-design`. Its scroll runs on `kit/story.js`, never on a runtime you write. When asked to remove text, delete it and do not rewrite it. A company site led by photographs: `jmr-design-taste`. A dashboard or a screen that looks AI-generated: `jmr-unslop`.
+- Photos, cutouts, 3D models and HDRIs: `jmr-assets`. A logo: `jmr-logo-design`. A new video: `jmr-generate-video`. Existing footage: `jmr-video-editing`.
+- 3D printing: `jmr-3d-print`. The user starts every print, after seeing the slice summary and checking the bed.
 
-- `trpc-procedure`, `bdd-router-tests` — API procedures.
-- `knex-migration` — DB migrations.
-- `kysley-db` — Kysely query builder / repository code.
-- `react-tsx-component`, `better-auth`, `supabase`, `supabase-auth`, `tanstack-trpc-query` — web.
-- `premium-web-design`: marketing / product / landing pages. Every page is built around one realistic, playable object that is the product's own metaphor, in a calm frame with one plain typeface and very few words. Read its `references/the-object.md` and the owner's reference frames first. Scroll runs on `kit/story.js`: do not invent `useStory`, ScrollTrigger or Framer scroll. When asked to remove text, delete it and do not rewrite it. A brand with no logo gets one from `jmr-logo-design` first.
-- `jmr-unslop`: turns AI-looking screens into designed ones. It owns app screens and dashboards, gives `premium-web-design` its slop audit and runs unattended inside `jmr-cycle`.
-- `jmr-design-taste`: tasteskill, pinned. Builds company sites led by photographs and lends `premium-web-design` and `jmr-generate-video` its palettes, brand icons, photographs, copy-lint and perf through `scripts/taste.sh`.
-- `react-native`, `nativewind`, `react-native-skia` — mobile (Expo + Skia).
-- `sst-infra` — infrastructure.
-- `geekmidas-toolbox`: GeekMidas toolbox apps. Endpoints and infrastructure are constructs in `@geekmidas/*`. Secrets go through `gkm`. Do not add a second API stack beside it. `gkm deploy` needs an explicit deploy request.
-- `naming-imports-exports`, `code-quality` — everything.
-- `jmr-3d-print`: find, design, slice and print on the user's 3D printer over the LAN. Show the slice summary and ask the user to check the bed before any print. The user starts prints on the touchscreen; never install printer firmware or edit its config unasked.
-
-Run `/jmr-help` for the full catalogue.
+`/jmr-help` lists every skill.

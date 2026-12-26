@@ -113,7 +113,7 @@ Work through these passes in order across the whole screen. Exact values for eve
 - Before this pass, look at the references in [refs.md](refs.md). Take qualities from them, like composition, light, restraint and how the moment is placed, never their subject or layout.
 - Rendered objects and scenes come from an image generation tool when you have one. If you do not, build what you can in code, write the prompts for the rest and leave empty slots of the right size.
 - How to pick the subject, the prompt recipe and how to place the image are in [visuals.md](visuals.md). Read it before this pass.
-- Real photography comes from `/jmr-image`.
+- Real photography comes from `/jmr-assets`.
 
 ## 9. Motion
 

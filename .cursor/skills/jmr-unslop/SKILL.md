@@ -1,18 +1,14 @@
 ---
 name: jmr-unslop
-description: Turns vibecoded, AI-looking UI into a designed interface with its own character. Finds a direction from the product itself, then fixes spacing, color, icons, copy, type, layout, details, visuals and motion in that order and can generate a real hero visual with an image tool when one is available. Use when the user runs /jmr-unslop or asks to unslop, polish, clean up or redesign a screen so it stops looking AI-generated, or when a UI shows the usual tells like purple gradients, glows, gradient text, emoji labels, "New ✨" badges, glossy blobs, uppercase tracked labels, pulsing elements or uneven spacing. Works on React, Tailwind, HTML and CSS, for dashboards, apps and landing pages. Implementers apply it without stopping to ask inside /jmr-cycle and /agents-execute. For a new customer-facing page use /premium-web-design, which calls this skill's audit itself.
-version: 1.0.0
+description: Turn a screen that looks AI-generated into a designed one, in nine passes from spacing to motion. Use on /jmr-unslop, when asked to unslop, polish, clean up or redesign a dashboard, app screen or page, or when a UI shows purple gradients, glows, gradient text, emoji labels or uneven spacing. For a new customer-facing page use premium-web-design.
+version: 1.1.0
 ---
 
 # /jmr-unslop
 
-Vibecoded UI fails in the same predictable ways. Every surface glows, every label has an emoji, spacing is whatever the model typed that day and the copy shouts. Unslopping fixes the craft and keeps the product. The features, content and order of sections stay. What changes is that every size, color, word and image becomes deliberate.
+Fix the craft and keep the product: its features, content and order of sections stay, and every size, color, word and image becomes deliberate.
 
-Removing slop is only half the job. A screen that is clean but could belong to any product is the next template. Every run ends with a screen that only this product could have.
-
-The difference between slop and craft is where the richness goes. Slop spreads color and effects over the chrome, the backgrounds, buttons, borders and labels. Craft keeps the chrome quiet and puts the richness into one or two moments of content that people remember, like a rendered object, a beautiful chart or an image from the product's world.
-
-Work like a designer doing a redline pass, one layer at a time, across the whole screen.
+Removing slop is half the job. A clean screen that could belong to any product is only the next template, so every run ends with one that only this product could have. Generated screens spread color and effects over backgrounds, buttons, borders and labels. Keep those quiet and put the richness into one or two pieces of content people remember, such as a rendered object, a good chart or an image from the product's world.
 
 ## What good looks like
 
@@ -32,7 +28,7 @@ Run on its own, this file decides everything. Inside another JMR skill, that ski
 | --- | --- | --- |
 | `/jmr-unslop` or a plain request | The full process below | Nothing |
 | `/premium-web-design` | Use [references/signs.md](references/signs.md) to find problems | Only the problems come from here. Fixes come from that skill, so its single typeface, its ban on mono labels and copy-left heroes and its photo, product or type lead override the partner mono, the asymmetric split and the generated scene in this file |
-| `/jmr-generate-video` | [references/signs.md](references/signs.md) finds problems in the frames | That skill's `references/style.md` sets the look. Where the two disagree, `style.md` wins: a v7 film is flat cut paper by design |
+| `/jmr-generate-video` | [references/signs.md](references/signs.md) finds problems in the frames | That skill sets the look. Where the two disagree, that skill wins |
 | A page already built with `/premium-web-design` (it has `PRODUCT.md` or `kit/story.js`) | Polish mode | Keep its typeface, lead and scroll story |
 | `/jmr-cycle` or `/agents-execute` | [Unattended mode](#unattended-mode) | You never stop to ask |
 
@@ -99,7 +95,7 @@ Read [references/passes.md](references/passes.md) before step 5 for the full rul
 | 5. Type | One interface family plus at most one partner, weights 400 to 600, sentence case, `tabular-nums`, no negative tracking on small text |
 | 6. Layout | Keep sections and order, real desktop proportions for apps, scene or asymmetric split for landing heroes, quiet navigation, clean mobile stack |
 | 7. Details | Nested radii, quiet mono meta, keycaps for shortcuts, chart hierarchy with one accent, number-only stat cards, varied grid rhythm |
-| 8. Visuals | Remove decorative filler, show the real product or a world scene, check [references/refs.md](references/refs.md) and [references/visuals.md](references/visuals.md), use `/jmr-image` for photos |
+| 8. Visuals | Remove decorative filler, show the real product or a world scene, check [references/refs.md](references/refs.md) and [references/visuals.md](references/visuals.md), use `/jmr-assets` for photos |
 | 9. Motion | Remove looping or bouncy motion and `transition-all`, name transitioned properties (`color`, `background`, `border`, `opacity`, `transform`), one easing curve |
 
 ## Story video
