@@ -1,6 +1,6 @@
 ---
 name: jmr-generate-video
-description: Make a video advert, launch film or showreel for a product, service or site. The advert uses generated photographs brought to life on a Google Colab GPU the user starts, with a local voice and chosen music. The launch film uses motion graphics with real screens and prices and needs no GPU. Use on /jmr-generate-video or when asked for a promo, ad, launch or social video. For existing footage use jmr-video-editing.
+description: Make a video advert, launch film or showreel for a product, service or site. The advert uses generated photographs brought to life on a Google Colab GPU the user starts, with a local voice and chosen music. The launch film uses motion graphics with real screens, prices and a few spoken lines and needs no GPU. Use on /jmr-generate-video or when asked for a promo, ad, launch or social video. For existing footage use jmr-video-editing.
 version: 8.1.0
 ---
 
