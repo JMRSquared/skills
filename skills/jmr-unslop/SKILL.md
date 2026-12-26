@@ -1,7 +1,7 @@
 ---
 name: jmr-unslop
 description: Turn a screen that looks AI-generated into a designed one, in nine passes from spacing to motion. Use on /jmr-unslop, when asked to unslop, polish, clean up or redesign a dashboard, app screen or page, or when a UI shows purple gradients, glows, gradient text, emoji labels or uneven spacing. For a new customer-facing page use premium-web-design.
-version: 1.1.0
+version: 2.0.0
 ---
 
 # /jmr-unslop
@@ -12,13 +12,12 @@ Removing slop is half the job. A clean screen that could belong to any product i
 
 ## What good looks like
 
-- **One bright element.** Each screen has one polished thing that carries the color and the craft, a rendered object, a painted scene or a rich chart. Everything around it is quiet, so it reads instantly.
-- **Quiet chrome.** Navigation, buttons and text use the tinted neutrals and one accent. Nothing glows, nothing competes with the bright element.
-- **A clear idea.** You can say in one sentence what the visual shows and why it belongs to this product.
-- **Text on calm space.** The headline sits on a part of the image or layout that was left empty for it, short and specific, with one primary and one secondary action and nothing stacked under them.
-- **Real product, real material.** Previews look like the real app with plausible data and objects look like real things with weight, light and shadow.
+- One polished thing carries the color, such as a rendered object, a painted scene or a rich chart. Navigation, buttons and text stay quiet: tinted neutrals and one accent.
+- You can say in one sentence what the visual shows and why it belongs to this product.
+- The headline is short and specific and sits on space left empty for it, with one main and one secondary action.
+- Previews look like the real app with believable data. Objects have weight, light and shadow.
 
-Which visual styles tend to work and which fail, is in [references/visuals.md](references/visuals.md). Finished examples to learn from are in [references/refs.md](references/refs.md) and code treatments like drawing an image in glyphs are in [references/effects.md](references/effects.md).
+[references/visuals.md](references/visuals.md) says which styles work, [references/refs.md](references/refs.md) has finished examples and [references/effects.md](references/effects.md) has code treatments.
 
 ## Which rules apply
 
@@ -49,24 +48,21 @@ Reviewers block only on the signs in the `jmr-review` signal bar. Every other si
 
 ## Run it
 
-1. **Look at the screen.** Find the files that render it. If you can run the app or open the file in a browser and take a screenshot, do it, so you judge what people see and not only the code.
-   - Only a link to a live site, no code? Save the page with `node <skill folder>/scripts/snapshot.mjs <url> unslop/original.html` and work on a copy of that file. Add `--dark` or `--light` to match the theme the user sees. It also saves `original.live.png`, a screenshot of the live page, so render the saved copy and compare the two before you start. Animated backgrounds drawn by scripts do not survive, so describe them in the audit from the live page. Prefix the command with `PW_DIR=<dir containing node_modules/playwright>` when the project has no Playwright of its own, the same way `/premium-web-design` does.
-   - Only a screenshot? Rebuild the screen as one static HTML file first, matching it closely and treat that as the original.
-   - In both cases the result is a redesigned page in code that the user can hand to whoever owns the real site, so say that in the report.
-2. **Audit.** Go through [references/signs.md](references/signs.md) and list every sign you find, one line each with where it lives.
-3. **Decide how much to change.** Read the audit honestly before planning anything.
-   - **Heavy slop**, many signs across color, type, icons and copy. Run the full process below.
-   - **Light slop**, a screen that is mostly designed with a few signs left. Polish mode. Fix only what the audit found, take the direction from the existing brand instead of inventing a new one and keep the palette, type, layout and visual. Bigger ideas, like a moment that is missing or a scene for the hero, go into the report as suggestions, not changes.
-   - **No slop.** Say so plainly and suggest two or three small refinements at most, with exact values. Apply them only if the user agrees and stop there. Never change a good screen just to make it different.
-4. **Set the direction and stop.** Write the five lines described below. Show the audit and the direction to the user and wait for their answer before editing, since changing the direction later means redoing everything. If you have a tool for asking the user questions, ask through it, otherwise ask in plain text and stop. Skip the wait only when the user already said to just do it.
-5. **Fix in nine passes, in order.** Finish a pass across the whole screen before starting the next. When nearly every line changes, plan the passes in order and then write the new screen in one go, as long as every pass is applied. Spacing comes first because everything else reads differently once the rhythm is right. Copy comes before type and layout because the length of the headline decides its size and where it sits. Visuals and motion come last because they should fit a screen that already works without them.
-6. **Check.** Run the checklist at the end of this file, render again and compare with the audit list. Anything still on the list gets fixed.
-7. **Report** the direction, a few lines per pass about what changed and any image prompt you wrote.
-8. **Record, when asked or when the user wants something to share.** Build the story file and render the video described in [Story video](#story-video). If the user asks for it at the start, write each pass into the story file as you go.
+1. **Look at the screen.** Find the files that render it and take a screenshot when you can, so you judge what people see.
+   - Only a link? Run `node <skill folder>/scripts/snapshot.mjs <url> unslop/original.html` and work on a copy. Add `--dark` or `--light` to match the user's theme. It also saves `original.live.png`: compare the two before you start, because backgrounds drawn by scripts do not survive. Prefix it with `PW_DIR=<dir containing node_modules/playwright>` when the project has no Playwright.
+   - Only a screenshot? Rebuild it closely as one static HTML file and treat that as the original.
+   - In both cases, say in the report that the result is a page in code to hand to whoever owns the real site.
+2. **Audit.** Go through [references/signs.md](references/signs.md) and list every sign with where it is, one line each.
+3. **Decide how much to change.**
+   - **Many signs:** the full process.
+   - **A few signs on a designed screen:** polish mode. Fix only what the audit found and keep the brand, colors, type, layout and visual. Bigger ideas go in the report as suggestions.
+   - **None:** say so and offer two or three small refinements with exact values. Never change a good screen to make it different.
+4. **Set the direction and stop.** Show the audit and the five lines below, then wait for the answer, because a later change of direction means starting over. Skip the wait only when the user said to just do it.
+5. **Fix in nine passes**, in order, each across the whole screen. When nearly every line changes, plan all nine and write the screen once.
+6. **Check** with the list at the end, render again and compare with the audit. Fix what is left. Three renders are normally enough.
+7. **Report** the direction, a few lines per pass and any image prompt you wrote.
 
-Keep a run quick. Render the screen to check it at most three times. When you generate an image, start it right after the direction is confirmed and keep doing the first passes while it runs, instead of waiting for it.
-
-Exact values for every pass live in [references/tokens.md](references/tokens.md).
+Start a generated image right after the direction is agreed and do the first passes while it runs.
 
 ## Direction
 
@@ -113,17 +109,13 @@ When the user asks for a before/after redline video, follow [references/story-vi
 ## Checklist
 
 - [ ] The direction is written and every pass follows it
-- [ ] Every spacing value is on the 4px scale and equal things have equal sizes
-- [ ] Icons, labels and numbers each sit in one aligned column
-- [ ] One tinted neutral ramp, three text roles, one accent with enough contrast
-- [ ] No hue gradients, gradient text, glows, colored shadows or color blobs
-- [ ] No emoji left in the interface
+- [ ] Spacing is on the 4px scale, equal things are equal and icons, labels and numbers each share a column
+- [ ] One tinted neutral ramp, three text roles and one accent with enough contrast
+- [ ] No hue gradients, gradient text, glows, colored shadows or blobs, and no emoji
 - [ ] One icon set at one size and stroke
-- [ ] Type chosen for the character, weights 400 to 600, no uppercase tracked labels, no italic, no negative tracking on small text
-- [ ] No exclamation marks, no trailing periods on short strings, no greeting headline, no unverified claims
-- [ ] Numbers in one format with tabular figures
+- [ ] Weights 400 to 600, no uppercase tracked labels, no italic, tabular figures in one number format
+- [ ] No exclamation marks, greeting headline or unverified claim, and no full stop after a short label
 - [ ] Nested radii add up
-- [ ] A hero has a real visual or a product preview with at least one moment, never filler and never a labeled placeholder
-- [ ] The first screen is composed as a whole with no dead empty band
-- [ ] No looping or bouncy motion, one easing curve, no animated layout properties
-- [ ] Template check. If you swapped the product name for another product's, would the screen still fit? If yes, push the direction harder in the copy, the visual and the signature detail
+- [ ] A hero has a real visual or product preview, never filler or a labeled placeholder, and no dead empty band
+- [ ] No looping or bouncy motion, one easing curve and no animated layout properties
+- [ ] With another product's name on it, the screen would no longer fit. If it would, push the copy, the visual and the signature further

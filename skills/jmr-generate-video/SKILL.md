@@ -1,14 +1,12 @@
 ---
 name: jmr-generate-video
 description: Make a video advert, launch film or showreel for a product, service or site. The advert uses generated photographs brought to life on a Google Colab GPU the user starts, with a local voice and chosen music. The launch film uses motion graphics with real screens, prices and a few spoken lines and needs no GPU. Use on /jmr-generate-video or when asked for a promo, ad, launch or social video. For existing footage use jmr-video-editing.
-version: 8.1.0
+version: 8.2.0
 ---
 
 # /jmr-generate-video
 
-You are directing a short commercial. It should feel like a film: real light, real places, the real product, a camera that moves with intent, music that sets the feeling and a voice that speaks only when it has something to say.
-
-The picture is generated, never built from web parts:
+The commercial below should feel like a film: real light, real places and the real product. Its picture is generated, never built from web parts:
 
 1. An image model makes a photograph for each shot. Where the product appears, an edit model copies the real product from a photo or a render into the scene ([references/cinema.md](references/cinema.md)).
 2. A video model brings each photograph to life as a 5-second shot with a camera move.
@@ -39,7 +37,7 @@ Three films come out of this skill. Pick from the source and what the user asked
 - **Launch film**: they say "launch video", "launch film", "motion graphics" or "app video", or the product is mainly used on a screen (an app, SaaS, online shop or booking site) and they did not ask for a filmed look. Do Step 1 without the GPU part, then follow [references/launch-film.md](references/launch-film.md) in place of Steps 2 to 7.
 - **Commercial**: they ask for something cinematic, filmed or with a voice, or the product is a thing or a place best shown in the real world. Follow the steps below.
 
-**Automatic graphic-motion beats across all videos:** You do not need the user to ask for graphic motion. In any commercial or launch film, read [references/graphic-motion.md](references/graphic-motion.md) and automatically weave in one or two restrained three-colour graphic-motion beats (such as a headline stat opener, a logo medallion reveal, a scrolling UI card wall or a dot-matrix milestone counter via `scripts/showreel.mjs --scene <name>`) wherever the product's real facts in `context.md` make that beat stronger than a static title or extra shot.
+**Graphic-motion beats.** A commercial or launch film may hold one or two beats of 2 to 4 seconds from [references/graphic-motion.md](references/graphic-motion.md) (`scripts/showreel.mjs --scene <name>`), such as an opening figure, a logo reveal, a wall of screens or a counter. Add them without being asked when a real fact in `context.md` is stronger that way than as a title or another shot. Cut them on the beat.
 
 ## Step 1: set up and gather the facts
 
@@ -76,8 +74,6 @@ Give the user the notebook (copy it where they can open it, for example with jmr
 Read [references/idea.md](references/idea.md) and [references/cinema.md](references/cinema.md). Choose one idea and write `<out>/SPEC.md` with the idea, the shot list (size, subject, light, camera move, line or beats, words on screen) and the five devices. Run `"$SCRIPT" series <out>`.
 
 A film may hold one paper insert, where a marker or pen picks out the price or a fact on a printed page and a match-cut leads back into a generated shot. Read [references/paper-inserts.md](references/paper-inserts.md) before planning one. Leave it out unless one line needs that proof.
-
-Where a commercial has a real headline stat, chapter break, logo reveal or milestone count in `context.md`, plan a short 2 to 4 second graphic-motion insert from [references/graphic-motion.md](references/graphic-motion.md) (`scripts/showreel.mjs --scene <name>`) cut on the beat so the pacing and visual contrast stay sharp automatically.
 
 Then write `<out>/film.json`: the `look`, the voice, the music and one scene per shot with its `still`, `motion` and `line` or `beats`. The voice speaks in short lines with silent shots between them. At least a third of the film has no voice.
 

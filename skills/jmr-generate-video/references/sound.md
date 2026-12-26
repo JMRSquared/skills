@@ -49,6 +49,8 @@ Pick the voice the brand's customer would trust and say in SPEC.md why. Change i
 
 A path to a WAV clip clones that voice instead: 10 to 20 s of one person speaking clearly in a quiet room. Clone only the user's own voice or one they have the right to use, and only when they ask.
 
+**A voice the owner already approved** comes as a folder with `voice.json`, `say.sh` and often `style.md` (Glen on Cars: `media/herdr/goc/voices/glen` on the shared drive). Read `style.md` before you write the lines. Make the clips with its own `say.sh "<line>" <out.wav>`, on the machine and voice software that made the approved takes, because another build gives a different voice from the same seed. Never run those clips through `loudnorm`, a compressor or a limiter: they sound like a blown speaker afterwards. Change their level with plain gain (`volume=`) only and check that the finished mix keeps a loudness range of at least 3 LU (`ffmpeg -i <mix> -af ebur128 -f null -`).
+
 ### Write it to be said
 
 - 20 to 45 words in the whole film. The voice speaks in short lines with music and picture between them, the way a narrator does in a film trailer.

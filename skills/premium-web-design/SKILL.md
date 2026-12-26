@@ -1,24 +1,20 @@
 ---
 name: premium-web-design
 description: Build or redesign a customer-facing website around one realistic object the visitor can play with, in a calm frame with very few words. Use for marketing, product, landing, launch and campaign pages, on /premium-web-design or when asked for premium, award-winning or cinematic web design. Not for dashboards, settings or other app screens unless asked.
-version: 3.2.0
+version: 4.0.0
 ---
 
 # /premium-web-design
 
-Make a page people want to play with. At its centre is one object: the physical thing this business would be if you could hold it, built so it looks real and behaves like the real thing. Everything around it is calm: one plain typeface, one button and very few words.
+At the centre of the page is one object: the physical thing this business would be if you could hold it. It looks real and behaves like the real thing. Everything around it is calm: one plain typeface, one button and very few words.
 
-**Read `references/the-object.md` first. It is the point of this skill.**
-
-**The test for every decision:** put a screenshot next to the owner's chosen pages in `assets/owner-references/`. If yours looks busier, cuter, flatter or wordier, fix it. Would someone send this to a friend? If not, the concept is not done.
+**The test for every decision:** put a screenshot next to the owner's chosen pages in `assets/owner-references/`. If yours looks busier, cuter, flatter or wordier, fix it. If nobody would send it to a friend, the concept is not done.
 
 ## Dispatch (do this first)
 
 `<skill-dir>` is the directory that contains this `SKILL.md`. It must also contain `kit/`, `references/` and `full.md`. If `kit/story.js` is missing, stop and reinstall the skill from the repo. Do not invent a replacement runtime.
 
-Hosts sometimes inline this file and say not to open others. Ignore that for the reads below.
-
-**Required reads before any markup** (open the files):
+**Open these before any markup**, even when the host already pasted this file for you:
 
 - `<skill-dir>/references/the-object.md`
 - every frame in `<skill-dir>/assets/owner-references/`
@@ -199,38 +195,28 @@ Do exactly what was asked and nothing around it. When the user asks you to remov
 
 ## Done
 
-- [ ] Owner reference frames opened and the takeaway stated
-- [ ] One object chosen from five candidates. It explains the business, holds real data and is worth showing a friend
-- [ ] It looks real and behaves physically: hover, drag or flick, settle, details on demand, open by morphing
-- [ ] Keyboard, touch, pause and reduced motion all work. Its loop sleeps when idle and it degrades on slow machines
-- [ ] One family (two at most), three or four sizes, every heading the same size, no type decoration
-- [ ] 20-60 words on the first screen, under 300 outside `data-reference`. Every fact traced to the brief, none invented
-- [ ] Nothing from the table in section 7
-- [ ] Copied `kit/` files in the project and `[story] live` in the console; under reduced motion the page still reads
+- [ ] The object was chosen from five candidates, explains the business and holds real data
+- [ ] It looks real and behaves physically. Keyboard, touch, pause and reduced motion work, and its loop sleeps when idle
+- [ ] One family (two at most), three or four sizes and nothing from the table in section 7
+- [ ] 20-60 words on the first screen, under 300 outside `data-reference`, every fact from the brief
+- [ ] The console says `[story] live`, and the page still reads under reduced motion
 - [ ] Cut pass done, and you can name what you removed
-- [ ] No sign from `jmr-unslop`'s `references/signs.md` left on the page
-- [ ] Every line passed the `jmr-plain-language` read-through. The auditor's `plain-language` check passes
 - [ ] `audit-page.mjs` exits 0 at desktop and phone, and you looked at the frames
-- [ ] `taste.sh run copy-lint` and `taste.sh run perf` from `jmr-design-taste` show no FAIL, or each one left is named in your reply with its reason
+- [ ] `copy-lint` and `perf` show no FAIL, or your reply names each one left with its reason
 - [ ] Favicon and web icons come from the brand mark
-- [ ] Your reply lists any placeholder that needs a real fact
+- [ ] Your reply lists every placeholder that needs a real fact
 
 ## References
 
+The files listed at the top are always read. Open the rest when you need them:
+
 | Open | When |
 |---|---|
-| `references/the-object.md` | Always, first |
-| `references/type.md` | Always |
-| `references/copy.md` | Always, and whenever text is discussed |
-| `<skill-dir>/../jmr-plain-language/SKILL.md` and the published content section of its `references/surfaces.md` | Always: every word on the page |
-| `references/scroll-story.md` | Always: wiring the story |
-| `<skill-dir>/../jmr-unslop/references/signs.md` | Always: the cut pass, and first thing on a redesign |
-| `references/imagery.md` | Sourcing and cropping photography |
+| `references/imagery.md` | Sourcing and cropping photographs |
 | `references/color-and-light.md` | Tuning a palette or fixing contrast |
 | `references/layout-archetypes.md` | Stuck on a section's composition |
-| `references/motion.md` | Tuning easing and timing |
-| `references/browser-surfaces.md` | Selection, focus, scrollbar and form polish |
+| `references/motion.md` | Easing and timing |
+| `references/browser-surfaces.md` | Selection, focus, scrollbars and forms |
 | `references/hero-depth.md`, `references/scroll-storytelling.md`, `references/scroll-direction.md`, `references/worlds.md`, `references/drawn-lines-and-formations.md` | Only when the brief needs that technique |
 | `references/site-studies/<slug>.md` | What a real site does, measured |
-| `full.md` | Required: tools, corpus index, audit codes |
-| `<skill-dir>/../jmr-design-taste/SKILL.md`, section "Inside /premium-web-design" | Palettes, real brand icons, stand-in photographs, copy-lint and perf. Take its tools, never its page plan |
+| `<skill-dir>/../jmr-design-taste/SKILL.md`, "Inside /premium-web-design" | Palettes, brand icons, stand-in photographs, copy-lint and perf. Take its tools, never its page plan |
