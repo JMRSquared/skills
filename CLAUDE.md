@@ -15,10 +15,9 @@ This repo ships **jmrsquared-standards**: a multi-agent coding-standards distrib
 1. Never deploy without explicit user confirmation.
 2. Establish and maintain worktree context at session start (branch + stage).
 3. Always confirm before merging.
+4. Work is not done until `yarn build`, `yarn test` and `yarn lint:fix` pass.
 
-Plus the build/test/lint gate: work is not done until `yarn build`, `yarn test`, `yarn lint:fix` pass.
-
-Source: `skills/jmr-standing-rules/SKILL.md`, `skills/jmr-build-test-lint-gate/SKILL.md`.
+Source: `skills/jmr-standing-rules/SKILL.md`.
 
 ## README is a product artifact
 
@@ -84,7 +83,7 @@ Flag file: `$CLAUDE_CONFIG_DIR/.jmr-active` (falls back to `~/.claude/.jmr-activ
 
 1. `mkdir skills/<name> && $EDITOR skills/<name>/SKILL.md`.
 2. Frontmatter: `name`, `description`. Description must be specific enough that the agent's skill system picks it up on the right tasks and not others.
-3. Add a row to the "What You Get" table in `README.md`.
+3. Add a row to the "What You Get" table in `README.md` and a line in `skills/jmr-help/SKILL.md`. `node --test scripts/*.test.mjs` fails when they, a link or a skill name in the docs is out of step.
 4. If it's a new tier-1 rule, also append to `rules/jmrsquared-activate.md` and `hooks/jmr-session-start.js`'s reader.
 5. Open a PR. CI syncs on merge.
 

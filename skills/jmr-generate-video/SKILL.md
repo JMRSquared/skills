@@ -1,6 +1,6 @@
 ---
 name: jmr-generate-video
-description: Make a cinematic video advert for a website, product or service, like a real commercial. Every shot is a generated photograph of the real product in a real-looking place (Qwen-Image and Qwen-Image-Edit), brought to life as moving video (Wan 2.2) on a Google Colab GPU the user starts. A natural voice copied from a real narrator speaks a few lines here and there, music chosen for the film plays under it and the shots cut on the music's beats with a few words set like film titles. Story format (1080x1920) by default, usually 20 to 35 seconds. It also makes a launch film for an app, SaaS product or online shop: full-frame motion graphics with a 3D phone, short typed lines and the product's real screens, items and prices, with no GPU needed. Use when the user runs /jmr-generate-video or /generate-video, or asks for a promo video, video ad, launch video, product advert or social video for a site or product. Not for editing camera footage (use jmr-video-editing).
+description: Make a video advert, launch film or showreel for a product, service or site. The advert uses generated photographs brought to life on a Google Colab GPU the user starts, with a local voice and chosen music. The launch film uses motion graphics with real screens and prices and needs no GPU. Use on /jmr-generate-video or when asked for a promo, ad, launch or social video. For existing footage use jmr-video-editing.
 version: 8.1.0
 ---
 

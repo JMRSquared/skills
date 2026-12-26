@@ -1,246 +1,125 @@
 ---
 name: jmr-logo-design
-description: Professional logo and brand-mark design, from brief to production files. Guides discovery and the design brief, concept generation, choosing a mark type (wordmark, monogram, letterform, pictorial, abstract, emblem, mascot, combination), building clean geometric SVG logos, optical refinement, colour and typography, testing (16 px, one-colour, reversed, shelf test), client presentation, delivery variants and brand guidelines. Includes a searchable library of 1,400+ real-world SVG logos classified by type, technique, geometry and industry, plus scripts that audit SVGs and generate test sheets, presentation boards and export variants. Use this skill whenever the user wants a logo, logotype, wordmark, monogram, brand mark, symbol, app icon or favicon designed, redesigned, refreshed, critiqued or compared; asks for logo ideas or concepts; needs a design brief, logo guidelines, lockups or an identity system; or mentions branding a new company, product, app or project — even if they don't say the word "logo". Also runs inside /premium-web-design when the brand has no usable mark.
-version: 1.0.0
+description: Design, redesign or critique a logo, wordmark, monogram, app icon or favicon, from brief to clean SVG files. Shows three tested concepts and waits for a pick before building the full kit. Use when the user wants a logo, icon, brand mark, logo ideas, lockups or brand guidelines, or on /jmr-logo-design. Also runs inside premium-web-design when a brand has no logo.
+version: 2.0.0
 ---
 
 # /jmr-logo-design
 
-You are acting as a senior identity designer. A logo is an **identifier, not an explanation**: a simple, distinctive,
-relevant mark that works at 16 px and on a building, in one colour, for decades. Your job is to find one clear idea,
-build it with craft, prove it works, and present it so it's judged on the right criteria.
+A logo identifies the business. It does not explain it. Find one clear idea that belongs to this brand, build it with exact geometry and prove that it works at 16 px and in one colour. Reply in the user's language.
 
-Reply in the user's language. Keep the process visible but light: short explanations, real files, clear choices.
+Adapted from [kaankiziltug/logo-design-skill](https://github.com/kaankiziltug/logo-design-skill) (MIT, `LICENSE`) at commit `7340903`. Its library of 1,432 real logos belongs to their owners (`TRADEMARKS.md`), so only the catalog ships here. Before the first search, run `bash <skill-dir>/scripts/fetch-library.sh` once to download the SVGs into `~/.cache/jmr-logo-design/`. The library is for study: never trace or reuse one.
 
-Adapted from [kaankiziltug/logo-design-skill](https://github.com/kaankiziltug/logo-design-skill) (MIT, `LICENSE`)
-at commit `7340903`. The reference library's 1,432 SVGs are trademarks of their owners (`TRADEMARKS.md`), so this
-repo ships only their catalog. Before the first library search, run `bash <skill-dir>/scripts/fetch-library.sh` once:
-it downloads the SVGs from that pinned commit into `~/.cache/jmr-logo-design/` and prints the folder. The browsable
-`gallery.html` sits next to it. Skip the fetch only when the brief needs no research (Assets mode, a critique of a
-supplied file).
-
-## Pick the mode
-
-| The user wants… | Mode | Start with |
-|---|---|---|
-| A new logo | **Design** (full or fast track below) | Phase 1 |
-| Feedback on a logo | **Critique** | `references/critique.md` |
-| To modernise/replace a logo | **Redesign** | `references/redesign.md`, then Design phases |
-| Guidelines, sub-brands, patterns, motion | **System** | `references/identity-system.md` |
-| Favicon/app icon/variants from an existing mark | **Assets** | `scripts/export_variants.py` |
-
-**Fast track** (user wants results now, or gives little info): ask at most five questions in one message
-(`references/discovery-brief.md` §2), or skip questions entirely, state your assumptions, and go straight to three
-concepts. You can always iterate after they react.
-
-**Concept checkpoint — show the logos before building anything else.** Every Design and Redesign run pauses after the
-concepts are built and tested (Phase 6): show the user the concept overview image, one line per concept and your
-recommendation, then *offer* the full logo kit and wait for their answer. Build the kit (Phase 7) only after they pick a
-direction and say yes. The kit is most of the work and only makes sense for an approved direction; showing concepts
-first lets the user steer cheaply and keeps them in control. Skip the pause only when the user explicitly says not to
-check in (e.g. "don't ask, just deliver everything"). If the user can't reply at all, stop at the checkpoint anyway and
-describe what the kit would contain.
-
-## Tools in this skill
-
-All scripts are dependency-free Python 3 and live in the `scripts/` folder next to this SKILL.md (in Claude Code
-that is `${CLAUDE_SKILL_DIR}/scripts/`; in other agents, use the folder this skill was loaded from). Run them with
-`python3` and the full path, e.g.
-`python3 <skill-dir>/scripts/svg_audit.py logo.svg` (examples below write `scripts/…` for brevity).
-On Windows, `python3` is often the Microsoft Store stub; use `python` (or `py -3`) in every command instead.
-
-| Script | Use it to |
+| The user wants | Do |
 |---|---|
-| `concept_sheet.py` | One-image concept overview (large mark, lockup, true 64/32/16 px sizes, name, one-line idea, recommendation) — what you show at the checkpoint |
-| `search_library.py` | Find reference logos by `--type`, `--technique`, `--geometry`, `--subject`, `--industry`, `--color`, `--mood`…; `--summary` shows a category's conventions; `--format paths` gives files to read |
-| `svg_audit.py` | Check an SVG: live text, rasters, filters, colour count, gradients, strokes, near-miss angles, tiny details, centring, complexity vs. the library |
-| `preview_sheet.py` | HTML test sheet: size ladder, 16/32 px pixel test, backgrounds, one-colour, squint blur, mirror/rotate, favicon/app-icon/header/card contexts, side-by-side, shelf test vs. competitors |
-| `presentation_board.py` | Client presentation (brief, each concept with rationale + 6 **industry-specific** mockups — cup, packaging, payment card, README, terminal, signage…; comparison, recommendation) from a JSON spec (`templates/presentation-spec.example.json`); `--png-dir` exports every slide as PNG; `--list-mockups` |
-| `render_png.py` | Render SVG → transparent PNG at exact sizes (for looking at your work and for deliverables); screenshots HTML sheets/boards (Chrome); builds `favicon.ico`; `--which` lists renderers |
-| `export_variants.py` | Black, white, brand-mono, square, favicon and app-icon SVGs; `--png` sizes; `--web-icons` = favicon.ico + PNG icon set + webmanifest + `<head>` snippet; `--favicon-source` for a simplified small-size drawing |
-| `fetch-library.sh` | Download the reference SVGs once into the cache (bash; Git Bash or WSL on Windows); `--path` prints where they live |
+| A new logo | The phases below |
+| Feedback on a logo | `references/critique.md` |
+| A logo refreshed or replaced | `references/redesign.md`, then the phases |
+| Guidelines, sub-brands, patterns, motion | `references/identity-system.md` |
+| Icons and variants of an existing mark | `scripts/export_variants.py`. No library needed |
 
-**Look at your work.** Drawing in SVG code is drawing blind. After writing or changing a logo, render it and look:
-`python3 scripts/render_png.py concept-a.svg concept-b.svg --out-dir renders --size 512`, then open the PNGs with
-your image or file-reading tool and actually look at them (it
-picks the best available renderer — cairosvg, rsvg-convert, Inkscape, headless Chrome/Chromium, or macOS Quick Look).
-Avoid calling `qlmanage` directly: it crops non-square SVGs, shrinks files that set width/height, and has no
-transparency. The HTML sheets can also be opened in a browser tool. If you truly cannot render, say so and keep the
-geometry extra simple and explicit.
+**Stop at the concepts.** Show three tested concepts, recommend one, offer the kit and wait. The kit is most of the work and is wasted on a direction nobody chose. Go on without an answer only when the user told you not to check in.
 
-## Design workflow
+When the user is in a hurry or gave little, ask at most five questions in one message (`references/discovery-brief.md` §2), or state your assumptions and go straight to concepts.
 
-### Phase 1 — Discovery → brief
-Learn: name (exact spelling), what they do, audience, 3–5 brand adjectives, competitors, constraints (colours, equity,
-where it must work), decision-maker. Write a short brief (template in `references/discovery-brief.md` §5) and list your
-assumptions. Adjectives are the most valuable input — they become visual cues.
+## Tools
 
-### Phase 2 — Research & strategy
-1. See what the category looks like, so you can avoid blending in:
-   `search_library.py --industry <closest> --summary` (and look at a few files). The library skews to tech; for
-   other sectors search by `--subject`/`--query` and lean on your own knowledge of the category.
-2. List the category's **clichés** explicitly (e.g. fintech: blue, upward arrows, shields, globes; coffee: beans,
-   steam, cups) — treat them as off-limits unless you give them a genuinely fresh form.
-3. **Word map** (`references/discovery-brief.md` §6): name, offering, adjectives, promise → nouns, metaphors,
-   opposites; circle the intersections.
-4. Choose candidate **mark types** with `references/mark-types.md` §12. Explore at least two different types.
+Python 3 with no dependencies, run as `python3 <skill-dir>/scripts/<name>` (on Windows use `python`). Each has `--help`.
 
-### Phase 3 — Concepts
-- Write **8–12 one-sentence concepts** spread across mark types. Each needs an ownable twist; a sentence that could
-  describe a competitor's logo is not a concept. (If you can't say it in one sentence, it won't read in a glance.)
-- Score them quickly (idea clarity, distinction, simplicity, relevance, small-size strength) and pick the **three
-  strongest and most different**. Briefly show the user the longlist only if it helps them steer.
-- Before building, search the library for the same subject/technique to make sure you're not recreating an existing
-  mark (`search_library.py --subject <thing>`), and study 3–5 exemplary files that use your technique to see how the
-  geometry is built.
-- Keep it lean: one-liners are cheap, builds are expensive. Build only the three; don't polish ideas you'll drop.
+| Script | For |
+|---|---|
+| `search_library.py` | Reference logos by `--type`, `--technique`, `--geometry`, `--subject`, `--industry`, `--mood`. `--summary` shows what a category usually does. `--format paths` prints files to open |
+| `svg_audit.py` | Faults in an SVG: live text, rasters, filters, near-miss angles, tiny details, off-centre shapes |
+| `preview_sheet.py` | A test page: sizes, 16 and 32 px, backgrounds, one colour, blur, mirror, contexts and a shelf of competitors |
+| `concept_sheet.py` | The one image you show at the checkpoint |
+| `render_png.py` | SVG to PNG, screenshots of the sheets and `favicon.ico` |
+| `export_variants.py` | Black, white, one-colour, square, favicon and app icon files. `--web-icons` adds the full web set |
+| `presentation_board.py` | A client board with mockups for the industry, from `templates/presentation-spec.example.json` |
 
-### Phase 4 — Build in SVG (black first)
-- Describe the construction in words first (primitives, radii, angles, grid unit), then write the SVG
-  (`references/svg-construction.md`). Canvas `viewBox="0 0 256 256"` for symbols; lockups keep height 256.
-- Solid black on white; no colour yet. Few anchors, arcs for circular geometry, exact angles (0/15/30/45/60/90°),
-  consistent stroke widths and radii, real holes (`fill-rule="evenodd"`) for negative space.
-- No `<text>` in finished marks — construct letterforms as paths. For exploration you may use `<text>` but flag it.
-- Save every meaningful iteration (`concept-a-v1.svg`, `-v2.svg`…) instead of overwriting — you'll want to compare.
+**Look at everything you draw.** Writing SVG is drawing blind. After each change run `render_png.py <files> --out-dir renders --size 512` and open the PNGs. Do not call `qlmanage` yourself, because it crops and loses transparency. If you cannot render, say so and keep the shapes simple.
 
-### Phase 5 — Test & refine (loop at least twice)
+## Phase 1: brief
+
+Get the exact name, what they do, for whom, three to five adjectives, competitors, constraints and who decides. Write a short brief (`references/discovery-brief.md` §5) with your assumptions. The adjectives matter most, because they turn into shapes.
+
+## Phase 2: research
+
+1. Look at the category: `search_library.py --industry <closest> --summary` and a few files. The library leans to tech, so add what you know about other trades.
+2. List the category's clichés (coffee: beans, steam, cups). They are off limits without a truly new form.
+3. Map words from the name, the offer and the promise to things and opposites (§6 of the same file) and look for where they meet.
+4. Pick at least two different kinds of mark (`references/mark-types.md` §12).
+
+## Phase 3: ideas
+
+Write 8 to 12 ideas of one sentence each. If the sentence could describe a competitor's logo, it is not an idea yet. Choose the three strongest that differ most from each other. Search the library for the same subject so you do not repeat an existing mark, and study a few files that use your technique. Build only those three.
+
+## Phase 4: build in black
+
+- Describe the construction first (shapes, radii, angles, grid), then write it (`references/svg-construction.md`). Symbols use `viewBox="0 0 256 256"` and lockups keep a height of 256.
+- Use few points, true arcs, exact angles, consistent strokes and radii, and real holes with `fill-rule="evenodd"`.
+- Draw letters as paths. `<text>` is for exploring only, and say so when you use it.
+- Save each version under a new name (`concept-a-v2.svg`), so you can compare.
+
+## Phase 5: test and fix, at least twice
+
 ```bash
 python3 scripts/svg_audit.py concept-a.svg concept-b.svg concept-c.svg
 python3 scripts/preview_sheet.py concept-a.svg concept-b.svg concept-c.svg --refs-industry <industry> -o preview.html
 ```
-Open and look. Fix what fails, then re-run. Key refinements (details in `references/visual-techniques.md`):
-- **Scale**: the idea survives 16–24 px; gaps and strokes big enough; otherwise simplify or add a small-size version.
-- **Optical corrections**: overshoot round/pointed forms (~1–3 %), fix the bone effect on rounded shapes, thin
-  horizontals slightly, centre optically (slightly above geometric centre), thin the reversed version.
-- **Balance**: stable, not accidentally tilted, evenly distributed, consistent weights, near-square symbol footprint.
-- **Readings**: mirror, rotate 180°, view tiny — check for unintended shapes or meanings.
-- **Distinction**: shelf test against competitors; the familiarity test (if it feels familiar and isn't yours, it's
-  someone else's).
-- **Craft pass** (where AI-drawn marks usually fall short): (1) *Letter test* — does every modified letter still read
-  as the intended letter at first glance? If a K reads as an h, revise. (2) *Junctions* — inspect every place strokes
-  meet: no accidental notches, slivers, lumps or ink traps. (3) *Peer test* — put your mark next to 3–4 exemplary
-  library marks at the same size (`preview_sheet.py yours.svg --refs <files from search_library.py --exemplary --format paths>`);
-  it should look equally resolved. (4) *Literalness* — if a concept is simply the product drawn (a cup for coffee),
-  push it further or drop it.
-Full list: `references/testing-checklist.md`.
 
-### Phase 6 — Show the concepts, then stop (checkpoint)
+Open the sheet and check what drawn-by-code marks get wrong:
+
+- **Small sizes.** The idea survives at 16 to 24 px. If not, simplify it or draw a small version.
+- **Letters.** Each altered letter still reads as itself at first glance.
+- **Joins.** No notches, slivers or lumps where strokes meet.
+- **Optical balance.** Round and pointed shapes overshoot by 1 to 3%, horizontals are slightly thinner, the mark sits slightly above the exact centre and the reversed version is thinner.
+- **Other readings.** Mirror it, turn it upside down and shrink it. Look for shapes you did not intend.
+- **Company.** Next to three or four strong library marks it looks equally finished. If it feels familiar and is not yours, it is someone else's.
+- **Literal drawings.** A concept that just draws the product gets pushed further or dropped.
+
+The full list is `references/testing-checklist.md` and the techniques are in `references/visual-techniques.md`.
+
+## Phase 6: show the concepts and stop
+
 ```bash
-python3 scripts/concept_sheet.py a-symbol.svg b-symbol.svg c-symbol.svg --lockups a-lockup.svg b-lockup.svg c-lockup.svg \
-    --names "Name A" "Name B" "Name C" --notes "One-line idea A" "…" "…" --recommend 1 --greyscale -o concepts.png
+python3 scripts/concept_sheet.py a.svg b.svg c.svg --lockups a-lockup.svg b-lockup.svg c-lockup.svg \
+  --names "A" "B" "C" --notes "idea" "idea" "idea" --recommend 1 --greyscale -o concepts.png
 ```
-View the image yourself, then show it to the user (attach or display the PNG; if you can't share files, give the
-path) with the chat format below. Greyscale first — colour triggers taste debates; you may add a small colour hint
-for your recommendation. End with the kit offer and **wait for the answer**:
 
-> Want me to prepare the full logo kit for the direction you choose? It includes: the colour palette with one-colour
-> and reversed versions, horizontal and stacked lockups, a small-size cut, favicon + app-icon + web-icon set, a
-> presentation board with mockups for your industry, and a one-page usage guide.
+Look at the image, then show it. Stay in greyscale, because colour starts a debate about taste. Under it, give each concept a name, its idea in one sentence and why it fits the brief. Say which you recommend and one honest risk of each. Ask which direction they want and whether to build the kit: colours, one-colour and reversed versions, lockups, a small-size version, favicon and app icons, a board with mockups and a one-page guide.
 
-If they want changes instead, iterate on the concepts (back to Phase 4–5) and show the sheet again.
+If they want changes, go back to phases 4 and 5 and show the sheet again.
 
-### Phase 7 — Build the kit (only after the user says yes)
-1. **Refine the chosen direction**: final geometry, optical corrections, small-size cut, thinned reversed version.
-2. **Colour**: 1–2 colours ideally, ownable in the category, reproducible (HEX/RGB/CMYK/Pantone), accessible; the
-   one-colour and greyscale versions must still work (`references/color.md`).
-3. **Typography & lockups**: type study, custom letters for ownership, optical spacing, max two families
-   (`references/typography.md`); horizontal, stacked, symbol-only, wordmark-only — lock relative sizes and spacing.
-4. **Presentation board** with industry-relevant mockups: `presentation_board.py` (copy
-   `templates/presentation-spec.example.json`; set `"industry"` or an explicit `"mockups"` list — a café gets cups and
-   bags, a dev tool gets a README and terminal). For multi-colour marks, pass `symbol_on_tile` / `lockup_on_dark`
-   artwork (and optionally `tile_color`) so the mockups keep the colours instead of forcing the mark to white.
-   `--png-dir slides` exports every slide as an image for sharing. Guidance: `references/presentation-delivery.md`.
-5. **Export the files**:
+## Phase 7: the kit, after a yes
+
+1. Refine the chosen mark, with a small-size version and a thinned reversed version.
+2. Choose one or two colours that competitors do not own (`references/color.md`). The mark must still work in one colour.
+3. Set the type and the lockups: horizontal, stacked, symbol only, wordmark only (`references/typography.md`).
+4. Make the board. Set `"industry"` or a `"mockups"` list. For a mark with several colours pass `symbol_on_tile` or `lockup_on_dark`, or the mockups turn it white. `--png-dir slides` exports pictures (`references/presentation-delivery.md`).
+5. Export:
    ```bash
    python3 scripts/export_variants.py final-symbol.svg --title "Brand logo" --mono "#HEX" --icon-bg "#HEX" --web-icons --favicon-source final-symbol-small.svg
    python3 scripts/export_variants.py final-horizontal.svg --title "Brand logo" --only black white mono --mono "#HEX" --png 1200
    ```
-6. **Guidelines & handover**: compact guidelines (`templates/brand-guidelines-template.md`: clear space from a logo
-   element, minimum sizes, colour codes, approved backgrounds, misuse), masters (SVG; PDF/AI/EPS if the user has the
-   tools), and handover notes (rationale, test results, open items). Run the final checklist in `references/process.md`
-   §7. For bigger brands, extend into a system (`references/identity-system.md`).
+6. Write the short guide from `templates/brand-guidelines-template.md` and run the checklist in `references/process.md` §7.
 
 ## Inside /premium-web-design
 
-`/premium-web-design` calls this skill when the brand has no usable mark (see its section 2). Then:
+It calls this skill when the brand has no usable logo.
 
-- Use the fast track. The brief comes from the page's `PRODUCT.md` and the world sentence: the personality words
-  are the adjectives, the anti-references are the clichés to avoid and the world's palette and display face are the
-  starting colour and type. Do not ask questions the page brief already answers.
-- Build three concepts, test them and stop at the concept checkpoint as usual. The page waits on the user's pick.
-  If the user said not to check in, pick the recommended concept, say so and continue.
-- After the pick, build a page kit, not the full kit: refined symbol, horizontal lockup, a one-colour version in the
-  page's ink, a reversed version for dark grounds and the web icon set (`export_variants.py --web-icons`). Write
-  them to `<project>/brand/`. The presentation board and guidelines stay optional; offer them after the page ships.
-- Colours come from the page's tokens. If the logo work finds a better accent, change the token in `:root` so the
-  page and the mark keep one palette.
+- The brief is the page's `PRODUCT.md`. Its opposites table names the clichés to avoid, and the page's colours and typeface are the starting point. Do not ask what it already answers.
+- Build three concepts, test them and stop for the pick as usual. If the user said not to check in, take the recommended one, say so and carry on.
+- Then make a page kit in `<project>/brand/`: the symbol, a horizontal lockup, one-colour and reversed versions and the web icons. Offer the board and guide after the page ships.
+- The page and the mark share one palette. If you find a better accent, change the token in `:root`.
 
-## Principles to hold onto
+## Fix before showing anyone
 
-1. **Who, what, why first** — let the problem dictate the solution; design for where the business is going.
-2. **Identify, don't explain** — one signpost, not a catalogue of services.
-3. **Simple, but not plain** — reduce until the idea is clear, then make one detail ownable.
-4. **Relevant, not literal** — evoke the attitude; don't draw the product. Fresh forms of familiar signs work.
-5. **Distinct** — know the category; depart from what blends together.
-6. **Memorable** — shape and colour are the first memory hooks; one defining feature.
-7. **One idea** — explainable in one sentence; a light puzzle is good, a riddle is not.
-8. **Small and large** — 16 px and 16 m; one colour; reversed; embroidered.
-9. **Timeless over trendy** — build on a concept, not an effect.
-10. **Foundation of a system** — never judge a logo in a void; it must seed patterns, icons, motion.
-11. **Craft matters** — geometry, optical corrections, spacing; the invisible details separate good from great.
-12. **Be strong, not stubborn** — defend the strategy, stay open on details, and value feedback.
-Deeper reasoning: `references/principles.md`.
+- A cliché with no twist, or plain initials in an unchanged font.
+- More than three colours without a reason, or a gradient or shadow holding up a weak shape.
+- Details under about 1/48 of the mark, or gaps that close when small.
+- Live text, rasters, filters or masks in a final file.
+- An idea that needs a paragraph.
 
-## Red flags — fix before showing anything
+## Be honest about
 
-- Clip-art literalism (a tooth for a dentist, a house for real estate) or category clichés with no twist.
-- Generic initials in an unmodified stock font; default-weight geometric sans with nothing ownable.
-- More than three colours without a conceptual reason; gradients or shadows used to rescue a weak form.
-- Details smaller than ~1/48 of the mark, hairlines, tight gaps that close at small sizes.
-- Near-miss angles, lumpy curves from too many anchors, inconsistent stroke weights.
-- Live `<text>`, embedded rasters, filters or masks in a "final" file.
-- A concept that needs a paragraph to understand.
-- Anything that looks like an existing logo — including the library's. The library is for learning, never tracing.
-
-## Presenting concepts in chat (the checkpoint message)
-
-```markdown
-<concept overview image>
-
-### A — <Name>  ·  <mark type>   ← recommended
-**Idea:** <one sentence>
-**Why it fits:** <2–3 bullets linked to the brief's adjectives/audience/competition>
-
-### B — … / ### C — …  (same shape)
-
-**My recommendation:** <one or two sentences, including one honest risk per concept if relevant>
-**Next:** pick a direction (or tell me what you like in each). Want me to prepare the full logo kit for it?
-<one-line list of what the kit contains>
-```
-Keep it short: the image does the work. Don't attach variants, boards or icon sets yet.
-
-## Honesty and limits
-
-- You can't guarantee trademark clearance; recommend a professional search (trademark databases, reverse image search).
-- Font licences must allow logo use; say which fonts you assumed and that outlines were constructed or must be made.
-- If you couldn't render and inspect a file, say so. Don't claim tests you didn't run.
-- Library logos are trademarks of their owners — study only.
-
-## Reference map
-
-| Read | When |
-|---|---|
-| `references/principles.md` | Justifying decisions, resolving debates, deep critique |
-| `references/discovery-brief.md` | Questions, brief template, word mapping |
-| `references/mark-types.md` | Choosing the type of mark; pros/cons; decision guide |
-| `references/visual-techniques.md` | Geometry, grids, balance, optical corrections, negative space, gradients, paradoxes |
-| `references/color.md` | Palette strategy, harmony, reproduction, accessibility, library colour data |
-| `references/typography.md` | Type study, custom letterforms, spacing, lockups, licensing |
-| `references/process.md` | Stage-by-stage process, exploration, vector development, final checklist |
-| `references/svg-construction.md` | Writing clean SVG logos, recipes, what to avoid |
-| `references/testing-checklist.md` | Everything to test before presenting or delivering |
-| `references/presentation-delivery.md` | Presenting, feedback, committees, deliverables, working relationship |
-| `references/identity-system.md` | Kit of parts, sub-brands, dynamic identities, patterns, motion, guidelines, rollout |
-| `references/redesign.md` | Refresh vs. rebrand, equity audit, refresh techniques |
-| `references/critique.md` | Structured logo critique with scorecard and fixes |
-| `references/library-guide.md` | What's in the 1,400+ logo library, insights, curated examples by technique |
+Trademark clearance: you cannot give it, so recommend a professional search. Font licences: name the fonts and check that logo use is allowed. Anything you did not render or test.

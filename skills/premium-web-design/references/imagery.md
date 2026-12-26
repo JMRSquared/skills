@@ -12,10 +12,10 @@ is the look people mean when they say a page seems AI-generated.
 
 Two routes. They do different jobs and the choice is not a preference.
 
-### `/jmr-image` — the licence-aware route
+### `/jmr-assets` — the licence-aware route
 
 ```bash
-SCRIPT=skills/jmr-image/scripts/jmr-image.sh
+SCRIPT=skills/jmr-assets/scripts/jmr-image.sh
 "$SCRIPT" search "swimmers lido morning light" --limit 10
 "$SCRIPT" download unsplash --index 3 --out public/images
 "$SCRIPT" download pexels --index 4 --out public/images
@@ -208,7 +208,7 @@ Measured on a build that hotlinked all of it: with those two hosts blocked,
 
 ```bash
 # pull each one down, then point src at the local copy
-skills/jmr-image/scripts/jmr-image.sh get "<full-res url>" --out public/images
+skills/jmr-assets/scripts/jmr-image.sh get "<full-res url>" --out public/images
 ```
 
 Then verify by blocking the hosts, not by trusting that they will be up:
@@ -369,7 +369,7 @@ means a drawn page is not punished for having no photographs.
 ## 3D, when it applies
 
 Modelled 3D belongs where the product *is* an object worth rendering — a can, a
-device, a keyboard, a space. Source glTF and studio HDRIs via `/gltf-assets`,
+device, a keyboard, a space. Source glTF and studio HDRIs via `/jmr-assets`,
 Poly Haven CC0 first.
 
 Primitive boxes and low-poly kits standing in for a real product fail this
@@ -379,7 +379,7 @@ system: scrub it, mask it, parallax it, depth-layer it.
 ## Licensing
 
 Unsplash and Pexels are free for commercial use with no attribution required;
-credit anyway. `/jmr-image` reaches Unsplash, Pexels and pngimg. Its pngimg
+credit anyway. `/jmr-assets` reaches Unsplash, Pexels and pngimg. Its pngimg
 cutouts are CC BY-NC, so mockups and non-commercial work only.
 Poly Haven is CC0. Confirm the current licence before a commercial
 launch, and never ship a client site on an asset whose licence you did not check.

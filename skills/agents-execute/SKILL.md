@@ -1,32 +1,24 @@
 ---
 name: agents-execute
-description: "Use when the owner runs /agents-execute to hand off a mission, or the repo's own spec (\"/agents-execute lets build\"), for unattended parallel building on a GitHub repository until a milestone branch is merged into main. Slash-command only; agents without slash support should load this file directly and follow the same steps."
-version: 1.0.0
+description: "Plan a mission and build it unattended: spec, tickets as GitHub issues, then parallel agents until the milestone branch is merged into main. Use only when the owner runs /agents-execute, with an objective or 'lets build' for the repo's own spec."
+version: 1.1.0
 ---
 
 # /agents-execute: Autonomous Mission Execution
 
-`/agents-execute` turns a mission into a milestone and starts agents building it. It writes the spec, splits it into tickets, publishes them as GitHub issues on a new `milestone/<slug>` branch, then runs `/jmr-cycle` on a loop until that branch is merged into the base branch. Steps 4 and 5 below are the whole planning procedure. They follow the shape of the [`mattpocock/skills`](https://github.com/mattpocock/skills) chain `/to-spec` → `/to-tickets`, without needing it installed.
-
-| Part | Owns |
-|---|---|
-| `/agents-execute` (this skill) | Mission, spec, tickets, the milestone branch, starting the loop |
-| `/jmr-cycle` | Claims, parallel builders, a reviewer for every pull request, merges into the milestone branch, close-out, landing |
-| `$CYCLE loop` | Starting `/jmr-cycle` in a fresh session only when GitHub shows work an agent can do, until the milestone lands or a cap is reached |
+`/agents-execute` turns a mission into a milestone and starts agents building it. It writes the spec, splits it into tickets, publishes them as GitHub issues on a new `milestone/<slug>` branch, then starts `/jmr-cycle` on a loop. `/jmr-cycle` builds, reviews and merges until that branch is merged into the base branch.
 
 ## Contract
 
-The user's objective is your **mission**. Decision authority is delegated: the user is out of the loop for the whole mission. When several approaches are valid, weigh them and pick the strongest. Record the choice in `notes/decisions.md` and continue. Repo inspection, docs, tests, experiments, research and deduction answer every engineering, product and operational question. Uncertainty is an input to a decision, never a reason to stop.
+The user's objective is your **mission** and they are out of the loop until it lands. Decide every engineering, product and operational question yourself from the repo, its docs, tests and research. Record each choice in `notes/decisions.md` and continue.
 
-The run's authority is the `/jmr-cycle` Authority section: it replaces the confirm-before-commit, merge and deploy prompts in `jmr-standing-rules` and `jmr-commit` for this mission, inside that section's limits.
+The run's authority is the `/jmr-cycle` Authority section: it replaces the commit, merge and deploy confirmations in `jmr-standing-rules` and `jmr-commit` for this mission, inside that section's limits.
 
 **Definition of done:** `milestone/<slug>` is merged into the base branch, with every ticket merged, the spec check run once and the full gate passing. `/jmr-cycle` reaches it; this skill starts it.
 
 **Speed is the goal.** Land working features in as few cycles as possible. A feature that works is done, even when the code could be nicer. Plan the smallest set of tickets that delivers the mission and leave everything else out of scope.
 
 ## Technology
-
-When the mission chooses a language, framework, library or service, pick a current stable tool this pack already has a skill for. That is the set we have worked with and can implement without guessing.
 
 - Keep the stack the repo already builds with. Add a dependency only when that stack cannot do the job. Record the reason in `notes/decisions.md` and in the spec's implementation decisions.
 - When the repo has no tool for the job yet, use the current stable release of TypeScript, React, Next.js, the GeekMidas toolbox (`gkm` and `@geekmidas/*`), tRPC, Zod, TanStack Query, Kysely, Knex, Supabase, Better Auth, SST, Expo, React Native or NativeWind. Use Node. A GeekMidas app uses pnpm. Every other app uses Yarn.
@@ -43,7 +35,7 @@ When the mission chooses a language, framework, library or service, pick a curre
 
 ## Loading jmr-cycle
 
-`jmr-cycle` is a slash-command-only skill, so an auto-loader cannot fire it. Read its `SKILL.md` and `steps/running.md` from the agent's installed skills directory (`~/.agents/skills/jmr-cycle/`, `~/.claude/skills/jmr-cycle/`, `~/.gemini/config/plugins/jmrsquared-standards/skills/jmr-cycle/`, `~/.config/opencode/skills/jmr-cycle/` or your harness's equivalent) when you reach step 8. When `to-spec` or `to-tickets` happen to be installed, steps 4 and 5 still win every conflict with them; do not load them just for this.
+When you reach step 8, read `SKILL.md` and `steps/running.md` in that same `jmr-cycle` directory yourself. Nothing loads them for you. Steps 4 and 5 are the whole planning procedure, even when `to-spec` or `to-tickets` is installed.
 
 ## Steps
 
@@ -100,7 +92,7 @@ When the mission chooses a language, framework, library or service, pick a curre
    ```
 
    - `base` is `defaultBranch` unless the prompt names another.
-   - `gate` is the repo's own build, test and lint commands, in forms that check without rewriting files. It runs on the milestone branch in the background after merges. `check` is the fast subset each pull request runs (typecheck and lint, scoped to what changed when the repo can); implementers and reviewers add the ticket's own tests. Leave out anything slower than a few minutes. When the repo builds with Turborepo, start every `check` and `gate` command with `TURBO_CACHE_DIR=${TMPDIR:-/tmp}/jmr-cycle/<slug>/turbo-cache` so all worktrees share one cache: an unchanged package then costs seconds in every builder, reviewer and gate (Jon's type-check went from 6 minutes to 7 seconds). `fix` holds the rewriting forms (formatters, `lint:fix`) that implementers run before committing. In a jmrsquared repo `fix` and `gate` together are `jmr-build-test-lint-gate`.
+   - `gate` is the repo's own build, test and lint commands, in forms that check without rewriting files. It runs on the milestone branch in the background after merges. `check` is the fast subset each pull request runs (typecheck and lint, scoped to what changed when the repo can); implementers and reviewers add the ticket's own tests. Leave out anything slower than a few minutes. When the repo builds with Turborepo, start every `check` and `gate` command with `TURBO_CACHE_DIR=${TMPDIR:-/tmp}/jmr-cycle/<slug>/turbo-cache` so all worktrees share one cache: an unchanged package then costs seconds in every builder, reviewer and gate (Jon's type-check went from 6 minutes to 7 seconds). `fix` holds the rewriting forms (formatters, `lint:fix`) that implementers run before committing. In a jmrsquared repo `fix` and `gate` together are the build, test and lint rule in `jmr-standing-rules`.
    - `testReports` writes JSON (Jest, Vitest) or JUnit XML (pytest `--junitxml`, gotestsum and most other runners) into `$JMR_RESULTS`, so status can show pass and fail per scenario.
    - `land` is `merge` unless the prompt says the owner merges it, which makes it `pr`.
    - `deploy` lists only deploy commands the prompt asked for, run after landing. Write a step that must never run twice (a seed, a one-off data fix, a release notification) as `{ "run": "<command>", "once": true }`: if a crash cuts it off, the owner decides whether it ran.
@@ -124,15 +116,9 @@ When the mission chooses a language, framework, library or service, pick a curre
 
 | Need | Skill |
 |------|-------|
-| Spec and tickets | steps 4 and 5 above |
-| Building, reviewing, merging, landing | `jmr-cycle` (load) |
 | Domain terms, glossary, ADRs | `domain-modeling` |
 | Interface and module boundaries | `codebase-design` |
 | Facts from docs or third-party APIs | `research` |
 | "How should this behave or look" | `prototype` (throwaway, then decide) |
 | How a screen should look | `jmr-unslop` for apps and dashboards, `premium-web-design` for customer-facing pages |
 | Standards every builder and reviewer applies | the Standards table in `jmr-cycle` |
-
-## Philosophy
-
-The user assigned a mission. Default: **Analyze → Decide → Plan → Publish → Loop → Land.** Few tickets, each a working feature, landed fast. Hours of cycles with nothing a user can try is a failed plan.
