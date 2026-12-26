@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { problems } from './launch-film.mjs';
+import { problems, voicePlan } from './launch-film.mjs';
 import { schedule, holds, readTime } from '../assets/launch-film/schedule.mjs';
 
 const cards = [90, 120, 150, 0].map((add, i) => ({ title: `Card ${i}`, add }));
@@ -35,4 +35,34 @@ test('a short hold, a wrong sum and starter text are reported', () => {
   assert.match(found, /Too quick/);
   assert.match(found, /add up to 360/);
   assert.match(found, /REPLACE/);
+});
+
+const voiced = { ...content, voice: { lines: [
+  { at: 'opener', offset: 0.2, text: 'Controllers, cables and a missing remote.' },
+  { at: 'mark', text: 'Meet the new brand.' },
+  { at: 'cards.1', text: 'Stands start at ninety rand.' },
+] } };
+
+test('voice lines start at their schedule moments and use recorded lengths', () => {
+  const s = schedule(voiced);
+  const { plan, problems: found } = voicePlan(voiced, s, { v1: 2.4 });
+  assert.deepEqual(found, []);
+  assert.equal(plan[0].start, s.opener + 0.2);
+  assert.equal(plan[0].end, s.opener + 0.2 + 2.4);
+  assert.equal(plan[1].start, s.mark);
+  assert.equal(plan[2].start, s.cards[1]);
+  assert.equal(plan[1].recorded, false);
+});
+
+test('overlapping lines, a line past the end and an unknown moment are reported', () => {
+  const s = schedule(voiced);
+  const late = { ...voiced, voice: { lines: [{ at: 'mark', text: 'One line here.' }, { at: 'mark', offset: 0.5, text: 'Too soon after.' }, { at: 'end', text: 'Past the end.' }] } };
+  const found = voicePlan(late, s, { v1: 2, v2: 1, v3: 1 }).problems.join('\n');
+  assert.match(found, /Too soon after/);
+  assert.match(found, /Past the end/);
+  assert.throws(() => voicePlan({ ...voiced, voice: { lines: [{ at: 'nowhere', text: 'x' }] } }, s), /not a moment/);
+});
+
+test('a film without a voice has no voice plan', () => {
+  assert.deepEqual(voicePlan(content, schedule(content)), { plan: [], problems: [] });
 });
