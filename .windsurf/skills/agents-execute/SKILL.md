@@ -1,7 +1,7 @@
 ---
 name: agents-execute
 description: "Plan a mission and build it unattended: spec, tickets as GitHub issues, then parallel agents until the milestone branch is merged into main. Use only when the owner runs /agents-execute, with an objective or 'lets build' for the repo's own spec."
-version: 1.1.0
+version: 2.0.0
 ---
 
 # /agents-execute: Autonomous Mission Execution
@@ -50,9 +50,14 @@ When you reach step 8, read `SKILL.md` and `steps/running.md` in that same `jmr-
 
 3. **Explore.** Start at most two exploration helpers in parallel on the `scout` tier (`jmr-credit-saver`), as `$JH spawn --role explore-<area> --tier scout` panes inside Herdr and as `scout`-tier subagents elsewhere: one for the code the mission touches and its test setup, one for external docs (`research`) when the mission needs a service or library the repo does not use yet. Skip the second when it does not. Each writes markdown into the `notes/` folder. Read the repo's `CLAUDE.md` or `AGENTS.md`, glossary and `docs/adr/` and use their vocabulary (`domain-modeling`). Done when every area the mission touches has a notes file an implementer could start from.
 
-4. **Spec.** Where a seam would need the user, pick it yourself and record why in `notes/decisions.md`. Write the result to `spec.md`. The spec holds the problem, the solution, numbered user stories, implementation decisions, testing decisions and out of scope. Implementation decisions follow the Technology section above. Name the seams where tests attach: existing seams over new ones, the highest seam possible, as few as possible. Add **acceptance scenarios**, each a checkable behaviour with an id `<PREFIX>-001`, `<PREFIX>-002` and so on; status counts these ids in test titles. A scenario is something a user or caller sees ("a captured charge can be refunded in full"), never an internal detail ("`refund()` returns a `Refund`"). Aim for one to three scenarios per user story. Leave file paths and code out. Put polish, nice-to-haves and cleanup under out of scope. When the mission ships a screen people see, add a `## UI direction` section with the five direction lines from `jmr-unslop` (product, character, world, moments, signature), so every ticket builds toward one look. A customer-facing page uses the `PRODUCT.md` brief from `premium-web-design` in its place. Done when every outcome maps to a user story and every user story to at least one scenario.
+4. **Spec.** Write `spec.md`: the problem, the solution, numbered user stories, implementation decisions, testing decisions and what is out of scope.
+   - Leave out file paths and code. Put polish, extras and cleanup out of scope.
+   - Name where tests attach: existing places before new ones, as high in the stack as possible and as few as possible. Pick them yourself and record why in `notes/decisions.md`.
+   - Add **acceptance scenarios** with ids `<PREFIX>-001`, `<PREFIX>-002` and so on, one to three per user story. Status counts these ids in test titles. Each is something a user or caller sees ("a captured charge can be refunded in full"), never an internal detail ("`refund()` returns a `Refund`").
+   - When the mission ships a screen, add a `## UI direction` section with the five lines from `jmr-unslop` (product, character, world, moments, signature), so every ticket builds one look. A customer-facing page uses the `PRODUCT.md` brief from `premium-web-design` instead.
+   - Done when every outcome has a user story and every user story has a scenario.
 
-5. **Tickets.** Review the graph yourself and write `tickets.json`. Split the spec into **feature tickets**. Each ticket is a feature or bug fix a user could try once it merges, built through every layer it needs. It is small enough for one implementer to finish in 30 to 60 minutes. Split a bigger feature along what the user can do ("save a card", then "charge a saved card"). The helpers, types, refactors, tests and docs a feature needs go inside that feature's ticket, never in a ticket of their own. No prefactor tickets. When the mission is itself a refactor or migration, name each ticket by what works afterwards ("Checkout runs on the new payments client"). Aim for four to eight tickets that can build at the same time. Each ticket:
+5. **Tickets.** Write `tickets.json`: four to eight **feature tickets** that can mostly build at the same time. Each is something a user could try once it merges, built through every layer it needs, in 30 to 60 minutes. Split a bigger one along what the user can do ("save a card", then "charge a saved card").
 
    ```json
    { "id": "T03", "type": "feature", "title": "Refund a captured charge",
@@ -60,23 +65,25 @@ When you reach step 8, read `SKILL.md` and `steps/running.md` in that same `jmr-
      "blockedBy": ["T01"], "scenarios": ["PAY-004", "PAY-005"], "serial": "db", "risk": true }
    ```
 
-   `type` is `feature` or `fix`; `$CYCLE validate` rejects anything else. Titles name the outcome ("Refund a captured charge"), not the code ("Add `refund()` helper"). `serial` is optional: tickets that share one (a database schema, a shared registry) never build at once. `risk` is optional: set it to `true` only when the ticket adds or changes a database migration, payment code or infrastructure. Those tickets build and review on the top model; everything else runs on the cheaper `worker` tier.
+   - `type` is `feature` or `fix`; `$CYCLE validate` rejects anything else. The title names the outcome, not the code. In a refactor or migration, name what works afterwards ("Checkout runs on the new payments client").
+   - Helpers, types, refactors, tests and docs belong to the feature that needs them, never to a ticket of their own.
+   - `serial` (optional): tickets that share a value, such as a database schema, never build at once.
+   - `risk` (optional): `true` only for a database migration, payment code or infrastructure. Those build and review on the top model and the rest on `worker`.
 
-   **Context.** The issue is what the implementer reads. Fill every body so they do not have to invent the screen, the flow or a decision: the spec sections, the decisions already made and the links a builder would otherwise search for. `validate` passes on a one-paragraph body, so this is your job, not a check. Keep pictures few:
+   **The body** is all the implementer reads, so leave nothing to invent: the spec sections, the decisions already made and the links they would otherwise search for. `validate` accepts a one-paragraph body, so this is your job. Pictures, few:
+   - A screen that is new to the product: one generated PNG at `docs/milestones/<slug>/visuals/<id>-<name>.png`, embedded with a repo-root path: `![card form](docs/milestones/payments/visuals/T01-card-form.png)`. At most three per milestone, and none without an image tool.
+   - A changed layout: a screenshot of a short HTML sketch in the product's own type and colours, in the same folder. Describe smaller changes in words.
+   - A flow that is easier to see than to read: a mermaid block.
+   - The text wins over a picture. `publish` uploads each local picture as a comment, which needs `gh` 2.99 or newer.
 
-   - A screen that is new to the product: one generated PNG of the intended UI at `docs/milestones/<slug>/visuals/<id>-<name>.png`, embedded with a repo-root path: `![card form](docs/milestones/payments/visuals/T01-card-form.png)`. Use at most three pictures per milestone and none when no image tool is available.
-   - A screen that changes layout in one already in the product: a short HTML sketch in the product's type and palette, screenshotted into that folder. Smaller changes to an existing screen get words, not pictures.
-   - A flow that is easier to see than to read: a mermaid block in the body.
-   - The ticket text wins when it disagrees with a picture. `publish` uploads each local picture the body references and posts it as a comment, so a later publish can rewrite the body without dropping the file. That needs `gh` 2.99 or newer.
+   **Check the whole set:**
+   - Merge any ticket a user could not try on its own into the one it serves.
+   - Every scenario sits on exactly one ticket and every user story is covered.
+   - A `blockedBy` edge stands only where one ticket calls the other's real code. When it needs only the interface, write that interface (names, types, routes) into both bodies and drop the edge.
+   - Two tickets that edit one file share a `serial`, or both bodies pin the exact names.
+   - How a screen looks belongs in the ticket that builds it. Only a mission to fix looks has one ticket per screen, with scenarios a test can check ("every nav row has one line icon and no emoji").
 
-   Review the graph:
-   - Merge any ticket a user could not try on its own into the ticket it serves.
-   - Every scenario sits on exactly one ticket. Every user story is covered.
-   - Two tickets that edit one shared file get a shared `serial` or exact names pinned in the ticket bodies before a blocking edge.
-   - Each edge gates real code a ticket calls. When a ticket only needs another ticket's interface, write that interface (names, types, routes) into both bodies and drop the edge, so both build at once. Drop any edge that only reflects writing order.
-   - How a screen looks goes inside the ticket that builds it, never in a polish ticket. The exception is a mission that is itself to fix how screens look: then each ticket is one screen, named by the outcome ("The billing dashboard drops its AI look"), with scenarios a test can check ("every nav row has one line icon and no emoji").
-
-   Progress, once the graph is final: `total` (ticket count), `done: 0`, `phase: "delegate"`.
+   Progress, once the set is final: `total` (ticket count), `done: 0`, `phase: "delegate"`.
 
 6. **Milestone file.** Write `milestone.json`:
 

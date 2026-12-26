@@ -6,6 +6,18 @@ export default {
   brand: 'REPLACE brand name',
   address: 'REPLACE web address',
   music: { bpm: 100 }, // the tempo of the chosen track; scenes start on its beats
+  voice: { // a narrator speaks a few short lines; `jmr-generate-video.sh voices` lists the voices
+    ref: 'narrator:kara', temperature: 0.7,
+    lines: [ // `at` is a moment in schedule.mjs, `offset` moves the line in seconds. 15 to 50 words in all
+      { at: 'opener', offset: 0.2, text: 'REPLACE the viewer\'s situation, in six words or fewer.' },
+      { at: 'rise', offset: 1.0, text: 'REPLACE the first number on the phone.' },
+      { at: 'lineA', offset: 0.6, text: 'REPLACE the question, said the way a person asks it?' },
+      { at: 'mark', offset: 0.15, text: 'REPLACE Meet the brand.' },
+      { at: 'taps.0', offset: -0.3, text: 'REPLACE how you choose and pay.' },
+      { at: 'receipt', offset: 0.35, text: 'REPLACE what happens after you pay.' },
+      { at: 'endName', offset: -0.2, text: 'REPLACE the address, spelled the way it is said.' },
+    ],
+  },
   logo: {
     mark: 'assets/img/mark.svg', // the symbol alone
     nameLight: 'assets/img/name-light.svg', // the name alone, for the dark half
