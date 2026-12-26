@@ -23,7 +23,7 @@ src/
     shared/                # used by more than one domain in this app
 ```
 
-- Other code imports from `~/domain/checkout`, never from a deep path inside it.
+- Other code imports from `~/domain/checkout`, never from a deep path inside it. The one exception: server code imports `~/domain/checkout/checkout.schema` directly when the `index.ts` also exports components, so the server never loads browser code.
 - There is no `screens/` folder, no top-level `utils/` and no top-level folder of domain components. `src/components/` holds only primitives with no business rules (`Button`, `Input`) that at least two domains use.
 - Entry files stay thin. A route, page or function handler imports one thing from a domain and starts it.
 - Split a file in `domain/` at about 80 lines and name the new file after the concept it takes.
@@ -71,7 +71,7 @@ React Native files follow `react-native` as well.
 ## Types and boundaries
 
 - No `any`. No `as` or `!`, except on the line that has just parsed a value with Zod. Top-level functions declare their return type.
-- Parse with Zod wherever data enters: request input, API responses, forms, storage, URL parameters. Inside that boundary, trust the types. The type is `z.infer` of the schema, never a second hand-written copy.
+- Parse with Zod wherever data enters: request input, responses from other systems, forms, storage, URL parameters. Results from the project's own tRPC API are already typed, so do not parse them again. Inside that boundary, trust the types. The type is `z.infer` of the schema, never a second hand-written copy.
 - A mode or status is a union, not `string`. An unknown value from outside is an error. It never falls through to a default.
 - Check that an array has items before reading `[0]`.
 - `process.env` is read and parsed in one config module.
@@ -90,4 +90,4 @@ React Native files follow `react-native` as well.
 
 Git holds the past. Do not keep commented-out code, "previously" notes, a renamed alias or a `@deprecated` copy, unless a caller outside this change still uses it. A comment explains a reason the reader could not guess. A TODO links to a ticket.
 
-Finish with the build, test and lint gate in `jmr-standing-rules`.
+Do not hand over code with a fault you know about and a note asking the user to fix it. Fix it first. Then finish with the build, test and lint gate in `jmr-standing-rules`.

@@ -26,6 +26,7 @@ Published copy (websites, videos, captions, share posts) must also pass the read
 - State the fact and leave out its significance. Delete endings such as ", highlighting its commitment to reliability".
 - Use plain verbs: "is" and "has", not "serves as" and "boasts". Say "we analysed the logs", not "we conducted an analysis". Name who did it.
 - Keep one name for one thing. Do not vary it for style.
+- Do not pad a fact: "every day of the week, including weekends" says one thing twice. A closing line that repeats an earlier section goes too, unless it was asked for.
 - Count from the content. Two reasons are two reasons, so do not stretch them to three.
 
 ## Leave these out
@@ -45,7 +46,7 @@ One slogan, staged contrast or stock phrase is worth fixing on its own. Repeated
 
 ## Format
 
-Default to prose. Number steps. Use bullets for things that really are parallel. A short reply has no headers and no bold. Headers are in sentence case, quotes are straight and there are no emoji, except the one Gitmoji in a commit subject. Create SUMMARY.md or REPORT.md only when asked.
+Default to prose. Number steps. Use bullets for things that really are parallel. A short reply has no headers and no bold. Put no horizontal rules between sections. Headers are in sentence case, quotes are straight and there are no emoji, except the one Gitmoji in a commit subject. Create SUMMARY.md or REPORT.md only when asked.
 
 ## By surface
 
