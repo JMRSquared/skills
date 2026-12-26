@@ -46,11 +46,12 @@ One slogan, staged contrast or stock phrase is worth fixing on its own. Repeated
 
 ## Format
 
-Default to prose. Number steps. Use bullets for things that really are parallel. A short reply has no headers and no bold. Put no horizontal rules between sections. Headers are in sentence case, quotes are straight and there are no emoji, except the one Gitmoji in a commit subject. Create SUMMARY.md or REPORT.md only when asked.
+Default to prose. Never write a horizontal rule (`---`), not even between two separate pieces of text: a heading or label is enough. Number steps. Use bullets for things that really are parallel. A short reply has no headers and no bold. Headers are in sentence case, quotes are straight and there are no emoji, except the one Gitmoji in a commit subject. Create SUMMARY.md or REPORT.md only when asked.
 
 ## By surface
 
-- **Commits and pull requests:** what was wrong, why this fixes it and what to check. Describe only what the diff contains and do not walk through the files.
+- **Commits:** what was wrong and why this fixes it, in a few sentences.
+- **Pull requests:** the problem, the approach and what the reviewer should check. Describe only what the diff contains and do not walk through the files.
 - **Code comments:** a reason the reader could not guess.
 - **Errors:** what failed, the actual value and limit, and the way out. "Upload failed: photo.png is 12 MB and the limit is 10 MB."
 - **Docs:** open with what it does and who it is for.
