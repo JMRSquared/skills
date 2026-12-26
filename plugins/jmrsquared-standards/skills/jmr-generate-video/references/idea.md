@@ -29,7 +29,7 @@ The shots and the music set the length: `sync` lays the lines on the music, give
 | **Open** | none | a shot of the world or the problem, with only the music |
 | **Hook** | 1 | the voice names the problem over a close shot of it |
 | **Idea** | 1 or 2 | the product appears in a real place and does its one thing; a shot of it being made can sit between the lines |
-| **Proof** | 1 | one real fact proves it: a material, a delivery time, a count |
+| **Proof** | 1 | one real fact proves it: a material, a delivery time, a count (consider a short graphic-motion stat or dot-matrix counter beat from [graphic-motion.md](graphic-motion.md) when a real number carries the proof) |
 | **Offer** | 1 | the price and the address land as they are said |
 | **Hold** | none | the last shot settles, the logo and address appear and the music plays its ending |
 

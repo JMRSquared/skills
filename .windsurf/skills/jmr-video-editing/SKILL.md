@@ -64,6 +64,7 @@ Read these when the edit calls for them:
 
 - [references/paper-inserts.md](references/paper-inserts.md): paper inserts and editorial match-cuts (highlighter, comment ring, torn headline, magnifying glass, hand-drawn text trail) with a starter preset in `assets/paper-inserts/`.
 - [references/saas-explainer-motion.md](references/saas-explainer-motion.md): a step progress tracker, a scanner highlight bar over proof and a dark-to-light flip for key reveals, for software explainers.
+- [../jmr-generate-video/references/graphic-motion.md](../jmr-generate-video/references/graphic-motion.md): automatic three-colour Swiss kinetic graphic-motion beats (opening stat, logo medallion reveal, scrolling UI card wall, typographic wordplay and dot-matrix counter) that can be rendered as 2 to 4 second beat clips via `../jmr-generate-video/scripts/showreel.mjs --scene <name>` whenever the footage has a chapter break, stat, brand reveal or milestone count.
 
 ## Done checklist
 
