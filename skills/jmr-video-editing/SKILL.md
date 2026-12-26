@@ -1,14 +1,14 @@
 ---
 name: jmr-video-editing
-description: Edit raw video footage and B-roll into polished, beat-synced MP4 videos (portrait and under 3 minutes by default) using a modular six-step workflow powered by HyperFrames, FFmpeg, local transcription and beat detection. Accepts raw footage files or folders, separates A-roll and B-roll automatically using audio and recording dates, optionally matches a reference video (local file or URL) for pacing and style, aligns cuts and animations to music beats, renders per-beat clips for fast iteration and exports upload-ready MP4s. Works across any AI coding agent (Claude Code, Antigravity, Gemini CLI, Codex, Cursor, Windsurf, OpenCode). Use when the user runs /jmr-video-editing or asks to edit raw footage, cut a reel/short/video from clips, match a reference video style or sync edits to music. Not for generating brand-new promo films from code or ideas with no footage (use jmr-generate-video for that).
-version: 1.0.0
+description: Edit raw footage and B-roll into a beat-synced MP4 on this machine, portrait and under 3 minutes by default, optionally matching a reference video. Use on /jmr-video-editing or when asked to cut a reel, short or video from clips, copy a video's style or sync cuts to music. For a film with no footage use jmr-generate-video.
+version: 1.1.0
 ---
 
 # /jmr-video-editing
 
-Edit raw footage into a finished MP4 video on this machine using a modular six-step workflow: setup and intake, rough cut, beat-by-beat storyboard, per-beat HyperFrames build with independent verification, curated sound design and hardware-aware final render.
+Edit raw footage into a finished MP4 in six steps: intake, rough cut, storyboard, one HyperFrames clip per beat, sound and the final render.
 
-This skill works with any AI coding agent. It does not depend on Claude-specific desktop features or cloud video services. It reuses the pinned, audited HyperFrames toolchain from `../jmr-generate-video/scripts/jmr-generate-video.sh` (keeping telemetry and cloud uploads off) and adds dedicated local tooling in `<skill-dir>/scripts/cli.mjs` for footage intake, recording dates, A-roll/B-roll separation, reference analysis, music beat detection and hardware-aware stitching.
+It runs locally with any coding agent. It reuses the pinned, audited HyperFrames toolchain from `../jmr-generate-video/scripts/jmr-generate-video.sh` (keeping telemetry and cloud uploads off) and adds dedicated local tooling in `<skill-dir>/scripts/cli.mjs` for footage intake, recording dates, A-roll/B-roll separation, reference analysis, music beat detection and hardware-aware stitching.
 
 `<skill-dir>` below is the directory holding this `SKILL.md`.
 
@@ -82,7 +82,7 @@ Do not call an edit complete until all of these are verified:
 
 ## Final response to the user
 
-Keep the final reply concise and practical:
+Keep it short:
 - Path to `<out>/delivered/video.mp4` (plus resolution, duration and file size).
 - Which clips were selected (including how A-roll and B-roll were split and ordered) and how the reference or music beats shaped the edit.
 - Music track and licence credit (if used).

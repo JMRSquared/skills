@@ -1,35 +1,31 @@
 ---
 name: jmr-standing-rules
-description: Always-applicable session rules for any AI coding assistant working in a project that uses jmrsquared-standards. Enforces deployment safety, worktree context tracking, and branch-merge confirmation. Loaded on every session start in Claude Code via the SessionStart hook and in Antigravity (agy) via the plugin's always_on rule; injected as always-on rules into Cursor, Windsurf, Cline, Copilot, Codex, Gemini CLI, OpenCode, and other agents via their equivalent always-on surfaces.
-version: 1.0.0
+description: Always-on safety rules for every session. No deploy without being asked, know the branch and stage, confirm before a commit or merge, and build, tests and lint must pass before work is called done. Use before deploying, committing, merging or reporting that code is finished.
+version: 2.0.0
 ---
 
-# Standing Rules
+# Standing rules
 
-These three rules apply in every session, in every worktree, regardless of the task. Never override without explicit user instruction in the current turn.
+Only the user can lift these. A user who has given standing approval, in their own instruction file or by starting `/jmr-cycle` or `/agents-execute`, has lifted the confirmations that approval names and no others.
 
-## 1. Never deploy without explicit user confirmation
+## 1. Deploy only when asked
 
-Do not run any deploy command (`sst deploy`, `vercel deploy`, `flyctl deploy`, `yarn deploy`, `modal deploy`, `gcloud run deploy`, etc.) unless the user has explicitly asked you to deploy in the current message.
+Run a command that changes a live or shared environment (`sst deploy`, `vercel deploy`, `eas submit`, `yarn deploy` and the like) only when the user asked for that deploy in the current message. A push counts as a deploy where the project deploys on push. If one seems necessary, say why and ask. A local dev server covers most checks.
 
-If a deploy feels necessary, explain why and ask first. When in doubt: a local dev mode (e.g. `sst dev`, `next dev`, `vite dev`) is usually sufficient — a deploy is rarely needed during iteration.
+## 2. Know where you are
 
-## 2. Establish and maintain worktree context at session start
+At the start of work in a worktree, read the branch and the stage from the **Active Development Setup** section of its `CLAUDE.md` or equivalent. Add or correct the section when it is missing or stale. Ask when the stage is unknown.
 
-At the start of every session in a worktree:
+Before a commit: "About to commit to branch `<branch>` targeting stage `<stage>`. Confirm?"
 
-1. Check whether the worktree's `CLAUDE.md` (or equivalent agent context file) has an **Active Development Setup** section.
-2. If missing or stale, create or update it with:
-   - Current git branch (`git branch --show-current`)
-   - Active deployment target / stage (ask the user if unknown)
-   - Any other session-specific notes (feature being built, tests to run)
-3. Before committing any code change, remind the user:
-   > "About to commit to branch `<branch>` targeting stage `<stage>` — confirm?"
+## 3. Confirm before merging
 
-## 3. Always confirm before merging
+Before opening or merging a pull request: "About to merge `<source>` into `<target>`. Confirm?" Never assume the target.
 
-Before creating or merging any pull request, explicitly state and confirm:
+## 4. Build, test and lint before "done"
 
-> "About to merge `<source-branch>` into `<target-branch>` — confirm?"
+Run the project's own commands, normally `yarn build`, `yarn test` and `yarn lint:fix`. Run the narrow check while you work and the full set once at the end. Add or update tests for the logic you change.
 
-Never assume the target branch. If the user says "push and merge" without specifying a target, ask which branch should be merged into which before proceeding.
+When one fails, fix the cause. Never add `@ts-ignore`, a lint-ignore comment, `.skip` or `--no-verify`, and never delete or weaken a test that your change broke. If something was already failing before you started, say so and show how you know.
+
+Report what you ran and what it printed. If you could not run a check, say which and why.

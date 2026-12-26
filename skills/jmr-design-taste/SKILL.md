@@ -1,12 +1,12 @@
 ---
 name: jmr-design-taste
-description: Builds and checks professional company websites with tasteskill (Leonxlnx/taste-skill, MIT) pinned to one read commit. It lends its tools to /premium-web-design and /jmr-generate-video. Gives a page plan by kind of business (software, gaming, hardware, product, service, place), dealt palettes and type pairings that differ between runs, real full-colour brand icons, licensed Wikimedia Commons stand-in photographs with credits, a copy linter for model-written tells, a performance budget and browser checkers with a finish gate. Use when the user runs /jmr-design-taste, names tasteskill or taste-skill, or asks for a conventional company site led by photographs and sections (a cafe, clinic, studio, shop or SaaS) instead of one playable object. /premium-web-design calls it itself for palettes, icons, photographs, copy-lint and perf. /jmr-generate-video calls it for copy-lint and reference photographs.
-version: 1.0.0
+description: Build and check a company website led by photographs and sections, using tasteskill pinned to one read commit. Use for a cafe, clinic, studio, shop or SaaS site, on /jmr-design-taste or when the user names tasteskill. It also lends palettes, brand icons, licensed photographs, copy-lint and speed checks to other skills. For a page built around one playable object use premium-web-design.
+version: 1.1.0
 ---
 
 # /jmr-design-taste
 
-[tasteskill](https://github.com/Leonxlnx/taste-skill) by Leonxlnx (MIT, `LICENSE`, [tasteskill.dev](https://tasteskill.dev)) builds the site a good company would ship: plain copy, one design system, one section per screen, real photographs and real product UI, enforced by checkers in a real browser. This skill pins it to one commit that was read line by line, keeps it out of the agent folders and says how the other JMR skills use it.
+[tasteskill](https://github.com/Leonxlnx/taste-skill) by Leonxlnx (MIT, `LICENSE`) builds a company site with plain copy, one design system, one section per screen and real photographs, and checks it in a real browser. This skill pins it to one commit that was read line by line and says how the other skills here use it.
 
 `<skill-dir>` is the folder holding this file. `taste.sh` is `<skill-dir>/scripts/taste.sh`.
 
@@ -37,9 +37,8 @@ Read `$T/SKILL.md` and follow its run (sections 1 to 7) with these overrides. Th
 1. **Words.** Every word on the page also goes through `jmr-plain-language`. `copy-lint` is a second check and never replaces it. Where the two disagree, plain language wins on wording and tasteskill on page structure.
 2. **The gate.** Upstream installs `gate.mjs` as a Claude Code Stop hook. This skill does not. Run `taste.sh run gate index.html` yourself before you report. Put its `GATE:` line first in the report.
 3. **Facts.** Upstream lets a place page assume hours and prices marked `data-assumed`. Ask the user for them instead. If they say to go ahead without, mark them as upstream says and list each one in the reply.
-4. **Stack.** In a project with `package.json`, the JMR build/test/lint gate still applies after the page passes the taste gate.
-5. **Standing rules.** No deploy, no commit and no merge without the user's confirmation, as always.
-6. **Category opposite.** Before you lock the palette, the photographs or the copy, write a four-row table in the brief: in one column a cliché the category's competitors repeat (found on three or four real competitor pages), in the other what this brand does instead. Each opposite needs a real fact, photograph or product behind it. Choose the dealt palette, the hero and the headline against that table. Redeal or rewrite whatever matches a cliché. The format is in `/premium-web-design` section 1, under "Category opposite".
+4. **Stack.** In a project with `package.json`, the build, test and lint rule in `jmr-standing-rules` still applies after the page passes the taste gate.
+5. **Category opposite.** Before you lock the palette, the photographs or the copy, write a four-row table in the brief: in one column a cliché the category's competitors repeat (found on three or four real competitor pages), in the other what this brand does instead. Each opposite needs a real fact, photograph or product behind it. Choose the dealt palette, the hero and the headline against that table. Redeal or rewrite whatever matches a cliché. The format is in `/premium-web-design` section 1, under "Category opposite".
 
 Choose this skill or `/premium-web-design` by the brief: a page led by photographs and sections (a bakery, a clinic, a SaaS with real screens) runs here; a page built around one playable object that is the product's metaphor runs in `/premium-web-design`. When the user did not say and the brief fits both, ask once.
 

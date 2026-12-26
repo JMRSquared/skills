@@ -174,7 +174,7 @@ bash  <skill>/scripts/encode.sh out/01.mp4 assets/01-m.mp4 mobile
 `encode.sh` sets a dense GOP because seeking walks from the previous
 keyframe. A normal web encode plays perfectly and scrubs like mud. Phone
 gets its own encode because phone decoders have different sweet spots.
-`/gltf-assets` is the route for real 3D when a credible model exists
+`/jmr-assets` is the route for real 3D when a credible model exists
 (Poly Haven is CC0 and needs no key).
 
 If you have no kie.ai key, the user's own photos and footage are a

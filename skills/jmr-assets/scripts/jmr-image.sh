@@ -238,7 +238,7 @@ cmd_search() {
   echo ""
 
   # Fixed temp file for cross-command state sharing
-  local cache_file="/tmp/jmr-image-search-cache"
+  local cache_file="${TMPDIR:-/tmp}/jmr-image-search-$(printf %s "$PWD" | cksum | cut -d" " -f1)"
   > "$cache_file"
 
   local result_counter=0
@@ -357,7 +357,7 @@ cmd_download() {
     exit 1
   fi
 
-  local cache_file="/tmp/jmr-image-search-cache"
+  local cache_file="${TMPDIR:-/tmp}/jmr-image-search-$(printf %s "$PWD" | cksum | cut -d" " -f1)"
   if [[ -z "$cache_file" ]] || [[ ! -f "$cache_file" ]]; then
     warn "No search results cached. Run 'jmr-image.sh search <query>' first."
     exit 1

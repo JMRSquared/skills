@@ -17,7 +17,7 @@ from typing import Any
 PH_API = "https://api.polyhaven.com"
 PH_SITE = "https://polyhaven.com"
 SF_API = "https://api.sketchfab.com/v3"
-UA = "jmrsquared-skills/gltf-assets (https://github.com/jmrsquared/skills)"
+UA = "jmrsquared-skills/jmr-assets (https://github.com/jmrsquared/skills)"
 CTX = ssl.create_default_context()
 MAX_GLB = 40 * 1024 * 1024
 
