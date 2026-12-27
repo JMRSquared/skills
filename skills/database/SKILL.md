@@ -28,9 +28,11 @@ Never run a migration against a shared or production database unless the user as
 ## Supabase
 
 - The browser and mobile apps get only the anon key. The service role key stays on trusted servers, because it skips every policy.
-- Tables users can reach have row level security on, with policies built on `auth.uid()` or the project's tenant rule. Never open one "for now".
+- Every table in an exposed schema has row level security on, with policies built on `auth.uid()` or the project's tenant rule. Never open one "for now".
+- A view runs with its owner's rights and ignores the policies of its tables. Create it `with (security_invoker = true)`, or revoke it from `anon` and `authenticated`.
 - A policy ships in the same change as the table change that needs it. Test that the right user gets in and that another user is refused.
-- Postgres lets anyone execute a new function by default. Revoke it from `public` and `anon`, then grant it to the roles that need it.
+- Postgres lets anyone execute a new function by default. Supabase also grants it to `anon` and `authenticated` by name, so `revoke ... from public` alone leaves it open. Revoke it from `public, anon, authenticated`, then grant it to the roles that need it.
+- Before a release, ask the API with only the anon key: `HEAD /rest/v1/<table>?select=*` with `Prefer: count=exact` gives the rows it can see without fetching them. Private tables and views must show `*/0`, 401 or 403.
 - Private files use signed URLs. Realtime channels are scoped to the user and closed on sign-out. Their payloads are checked like any other input.
 - Edge Functions check their input and read secrets from the environment.
 
