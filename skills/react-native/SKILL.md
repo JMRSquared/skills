@@ -1,7 +1,7 @@
 ---
 name: react-native
-description: House rules for Expo and React Native apps, including NativeWind styling and Skia graphics. Covers Expo Router, lists, images, className wiring, design tokens, canvases, shaders and EAS safety. Use when a file imports react-native, expo-*, nativewind or @shopify/react-native-skia, sits in an Expo app/ folder or configures NativeWind.
-version: 2.0.0
+description: House rules for Expo and React Native apps, including NativeWind styling and Skia graphics. Covers Expo Router, welcome screens, lists, images, className wiring, design tokens, canvases, shaders and EAS safety. Use when a file imports react-native, expo-*, nativewind or @shopify/react-native-skia, sits in an Expo app/ folder or configures NativeWind.
+version: 2.1.0
 ---
 
 # React Native
@@ -16,6 +16,16 @@ version: 2.0.0
 - Use `Pressable` for touch and `expo-image` for pictures. Keep an older component only where a screen already uses it.
 - Icons, images and fonts live in `src/assets/<kind>/`, each with an `index.ts`.
 - Use `Platform.select` for a small difference and `.ios.tsx` with `.android.tsx` for a large one.
+
+## Welcome screens
+
+For an app people can install before they have an account.
+
+- Show at most three screens before the sign-in. Each makes one promise in a few words above the part of the app that keeps it, drawn with the app's own components and sample data. Do not use stock art or a list of features.
+- Always offer a sample to try. It needs no account, sends nothing to the server, says on screen that it is made up and lets the person finish one real task. End it with the way to start for real.
+- Put "Skip" on every screen. Show the tour once per phone, and never to someone whose session ended: they go to the sign-in, which tells them why.
+- Ask for location, notifications or photos when the feature that needs them opens, not here.
+- Test that the tour shows only once, that the sample can be finished and that it makes no request.
 
 ## Lists
 
